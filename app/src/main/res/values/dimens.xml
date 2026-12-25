@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Portrait (800×1280 @180dpi ≈ 711×1138dp) -->
+    <dimen name="side_margin">28dp</dimen>
+    <dimen name="chip_margin">32dp</dimen>
+    <!-- Leaves room for the notification pill centred under the status bar -->
+    <dimen name="clock_top">40dp</dimen>
+    <dimen name="clock_text">96sp</dimen>
+    <dimen name="grid_margin">16dp</dimen>
+    <dimen name="grid_top">16dp</dimen>
+    <dimen name="library_margin">16dp</dimen>
+    <dimen name="search_side">16dp</dimen>
+    <dimen name="dock_bottom">16dp</dimen>
+    <dimen name="editor_width">420dp</dimen>
+    <!-- Equals the full month grid height in the 52 % header column (row factor 0.70) -->
+    <dimen name="note_min_h">238dp</dimen>
+    <dimen name="card_width">300dp</dimen>
+    <dimen name="card_radius">24dp</dimen>
+    <dimen name="chip_radius">20dp</dimen>
+
+    <!-- Icon views include the baked shadow margin (icon_shadow on each side of an 88dp squircle) -->
+    <dimen name="icon_bitmap">88dp</dimen>
+    <dimen name="icon_shadow">5dp</dimen>
+    <dimen name="icon_safe_pad">3.67dp</dimen>
+    <dimen name="icon_tile">76dp</dimen>
+    <dimen name="home_icon_tile">92dp</dimen>
+    <dimen name="home_item_vpad">16dp</dimen>
+    <dimen name="home_item_vpad_top">16dp</dimen>
+    <dimen name="dock_icon">77dp</dimen>
+    <dimen name="dock_gap">12dp</dimen>
+    <dimen name="dock_padding">12dp</dimen>
+    <dimen name="divider">1dp</dimen>
+    <dimen name="menu_offset">8dp</dimen>
+    <dimen name="menu_width">264dp</dimen>
+    <dimen name="menu_radius">14dp</dimen>
+    <dimen name="library_slide">24dp</dimen>
+
+    <dimen name="search_panel_width">660dp</dimen>
+    <dimen name="cc_width">396dp</dimen>
+    <dimen name="overlay_slide">16dp</dimen>
+    <dimen name="folder_width">440dp</dimen>
+    <dimen name="dialog_width">340dp</dimen>
+    <dimen name="weather_width">540dp</dimen>
+    <dimen name="sheet_width">480dp</dimen>
+    <dimen name="appearance_width">580dp</dimen>
+    <dimen name="swipe_min">30dp</dimen>
+
+    <dimen name="nc_width">620dp</dimen>
+    <dimen name="nc_top">148dp</dimen>
+    <dimen name="nc_clock">56sp</dimen>
+    <dimen name="notif_pill_top">3dp</dimen>
+
+    <dimen name="chip_wx_icon">22dp</dimen>
+    <dimen name="battery_glyph_w">23dp</dimen>
+    <dimen name="battery_glyph_h">11dp</dimen>
+    <dimen name="edge_band_slack">8dp</dimen>
+</resources>

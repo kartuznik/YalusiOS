@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Добавить» slot in an open folder. Same geometry as the icon bitmaps (72dp squircle + 4dp shadow margin),
+     so it scales into the icon box exactly like the app icons next to it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:bottom="@dimen/icon_shadow"
+        android:left="@dimen/icon_shadow"
+        android:right="@dimen/icon_shadow"
+        android:top="@dimen/icon_shadow">
+        <shape android:shape="rectangle">
+            <size
+                android:width="@dimen/icon_bitmap"
+                android:height="@dimen/icon_bitmap" />
+            <solid android:color="#14FFFFFF" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#59FFFFFF" />
+            <corners android:radius="17dp" />
+        </shape>
+    </item>
+    <item
+        android:width="26dp"
+        android:height="26dp"
+        android:drawable="@drawable/ic_plus"
+        android:gravity="center" />
+</layer-list>

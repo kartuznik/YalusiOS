@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Context menu: «О приложении», an «i» in a circle. Tinted from code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:pathData="M12,3a9,9 0,1 0,0.001 0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,6.6a1.15,1.15 0,1 0,0.001 0zM11.15,10.3h1.7v7.1h-1.7z" />
+</vector>

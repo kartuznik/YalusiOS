@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Landscape (1280×800 @180dpi ≈ 1138×711dp) -->
+    <dimen name="side_margin">52dp</dimen>
+    <dimen name="chip_margin">56dp</dimen>
+    <dimen name="clock_top">4dp</dimen>
+    <dimen name="clock_text">120sp</dimen>
+    <dimen name="grid_margin">110dp</dimen>
+    <dimen name="library_margin">36dp</dimen>
+    <dimen name="search_side">280dp</dimen>
+    <dimen name="dock_bottom">10dp</dimen>
+
+    <!-- Info card in the top-right corner; min height matches the full month grid -->
+    <dimen name="note_min_h">248dp</dimen>
+
+    <dimen name="icon_tile">73dp</dimen>
+    <dimen name="home_item_vpad">2dp</dimen>
+    <!-- Room above the icon for the badge / «−» overhang (≈6dp) -->
+    <dimen name="home_item_vpad_top">6dp</dimen>
+    <dimen name="dock_icon">67dp</dimen>
+
+    <dimen name="search_panel_width">640dp</dimen>
+
+    <dimen name="nc_top">16dp</dimen>
+</resources>

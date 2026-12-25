@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Context menu row: title on the left, glyph on the right (drawableEnd and colours set from code).
+  15sp and these paddings keep «Изменить главный экран» whole in the 264dp menu.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="46dp"
+    android:background="?attr/selectableItemBackground"
+    android:drawablePadding="10dp"
+    android:ellipsize="end"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="14dp"
+    android:singleLine="true"
+    android:textColor="@color/white"
+    android:textSize="15sp" />

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Context menu: «Изменить главный экран», four app squares. Tinted from code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.8,3h3.4a1.8,1.8 0,0 1,1.8 1.8v3.4a1.8,1.8 0,0 1,-1.8 1.8h-3.4a1.8,1.8 0,0 1,-1.8 -1.8v-3.4a1.8,1.8 0,0 1,1.8 -1.8zM15.8,3h3.4a1.8,1.8 0,0 1,1.8 1.8v3.4a1.8,1.8 0,0 1,-1.8 1.8h-3.4a1.8,1.8 0,0 1,-1.8 -1.8v-3.4a1.8,1.8 0,0 1,1.8 -1.8zM4.8,14h3.4a1.8,1.8 0,0 1,1.8 1.8v3.4a1.8,1.8 0,0 1,-1.8 1.8h-3.4a1.8,1.8 0,0 1,-1.8 -1.8v-3.4a1.8,1.8 0,0 1,1.8 -1.8zM15.8,14h3.4a1.8,1.8 0,0 1,1.8 1.8v3.4a1.8,1.8 0,0 1,-1.8 1.8h-3.4a1.8,1.8 0,0 1,-1.8 -1.8v-3.4a1.8,1.8 0,0 1,1.8 -1.8z" />
+</vector>

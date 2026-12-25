@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flat iPadOS counter: a 21dp red circle (a capsule for «12» or «99+»), no ring, no shadow. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/badge" />
+    <corners android:radius="10.5dp" />
+</shape>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="fav_span">6</integer>
+    <integer name="library_span">8</integer>
+    <integer name="search_span">6</integer>
+</resources>

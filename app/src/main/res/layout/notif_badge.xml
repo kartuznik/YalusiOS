@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Unread-notification count past the top-right corner of an icon tile, as in iPadOS: the 21dp circle
+  hangs 4.5dp outside the tile. Every parent up to the grid, dock and folder keeps clipChildren="false",
+  otherwise the overhang is cut off. paddingTop lowers the digit by 0.5dp: Inter's line box sits it high.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notif_badge"
+    android:layout_width="wrap_content"
+    android:layout_height="21dp"
+    android:layout_gravity="top|end"
+    android:layout_marginTop="-4.5dp"
+    android:layout_marginEnd="-4.5dp"
+    android:background="@drawable/badge_red"
+    android:fontFamily="@font/inter_medium"
+    android:fontFeatureSettings="tnum"
+    android:gravity="center"
+    android:importantForAccessibility="no"
+    android:includeFontPadding="false"
+    android:minWidth="21dp"
+    android:paddingStart="6dp"
+    android:paddingTop="0dp"
+    android:paddingEnd="6dp"
+    android:singleLine="true"
+    android:textColor="@color/white"
+    android:textSize="11sp"
+    android:visibility="gone" />

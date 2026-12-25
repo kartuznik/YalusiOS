@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen status bar under immersive mode: time on the left, Wi-Fi and battery on the right.
+     Height and side padding follow the system insets in code; touches fall through to the edge swipe. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/status_bar"
+    android:layout_width="match_parent"
+    android:layout_height="24dp"
+    android:layout_gravity="top"
+    android:gravity="center_vertical"
+    android:importantForAccessibility="noHideDescendants"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingEnd="18dp">
+
+    <TextClock
+        android:id="@+id/status_clock"
+        style="@style/StatusText"
+        android:format12Hour="HH:mm"
+        android:format24Hour="HH:mm" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ru.efim.padoslauncher.StatusIconsView
+        android:id="@+id/status_icons"
+        android:layout_width="wrap_content"
+        android:layout_height="13dp"
+        android:layout_marginEnd="6dp"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/status_wifi"
+        android:layout_width="17dp"
+        android:layout_height="13dp"
+        android:layout_marginEnd="10dp" />
+
+    <TextView
+        android:id="@+id/status_battery_text"
+        style="@style/StatusText" />
+
+    <ImageView
+        android:id="@+id/status_battery"
+        android:layout_width="@dimen/battery_glyph_w"
+        android:layout_height="@dimen/battery_glyph_h"
+        android:layout_marginStart="6dp" />
+</LinearLayout>

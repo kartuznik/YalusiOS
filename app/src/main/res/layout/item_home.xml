@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Home grid cell: an app icon or a folder preview (glass squircle + 2×2 minis), sized from code.
+  clipToPadding="false": by default a ViewGroup clips its children to the padding box, which cut the badge
+  and the «−» flat at the top of the icon even with clipChildren="false".
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
+
+    <FrameLayout
+        android:id="@+id/icon_box"
+        android:layout_width="@dimen/icon_tile"
+        android:layout_height="@dimen/icon_tile"
+        android:clipChildren="false">
+
+        <ImageView
+            android:id="@+id/icon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+
+        <FrameLayout
+            android:id="@+id/folder_box"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/badge"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="-4dp"
+            android:layout_marginTop="-4dp"
+            android:contentDescription="@string/edit_remove"
+            android:src="@drawable/ic_badge_remove"
+            android:visibility="gone" />
+
+        <include layout="@layout/notif_badge" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/label"
+        style="@style/ShadowText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:singleLine="true"
+        android:textColor="@color/label"
+        android:textSize="12sp" />
+</LinearLayout>

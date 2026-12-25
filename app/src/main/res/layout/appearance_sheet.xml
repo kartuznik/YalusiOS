@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Оформление» (long press on empty home space): wallpapers, accent, icons, glass. Rows are filled in code. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#73000000"
+    android:clickable="true"
+    android:focusable="true">
+
+    <FrameLayout
+        android:id="@+id/sheet_panel"
+        style="@style/SheetPanel"
+        android:layout_width="@dimen/appearance_width"
+        android:layout_gravity="center">
+
+        <ScrollView
+            android:id="@+id/sheet_scroll"
+            style="@style/SheetScroll">
+
+            <LinearLayout
+                style="@style/SheetBody"
+                android:paddingBottom="12dp">
+
+                <LinearLayout style="@style/SheetHeader">
+
+                    <TextView
+                        style="@style/SheetTitle"
+                        android:text="@string/settings_look" />
+
+                    <TextView
+                        android:id="@+id/sheet_done"
+                        style="@style/SheetDone" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/SheetSection.Tight"
+                    android:text="@string/settings_walls" />
+
+                <HorizontalScrollView
+                    style="@style/SetGroup"
+                    android:overScrollMode="never"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="6dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/look_walls"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp" />
+                </HorizontalScrollView>
+
+                <TextView
+                    style="@style/SheetSection.Tight"
+                    android:text="@string/settings_accent" />
+
+                <LinearLayout
+                    android:id="@+id/look_accents"
+                    style="@style/SetGroup"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp" />
+
+                <TextView
+                    style="@style/SheetSection.Tight"
+                    android:text="@string/settings_icons" />
+
+                <LinearLayout
+                    style="@style/SetGroup"
+                    android:orientation="vertical"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="4dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/seg_track"
+                        android:orientation="horizontal"
+                        android:padding="3dp">
+
+                        <TextView
+                            android:id="@+id/icons_off"
+                            style="@style/SetSeg"
+                            android:text="@string/icons_off" />
+
+                        <TextView
+                            android:id="@+id/icons_soft"
+                            style="@style/SetSeg"
+                            android:text="@string/icons_soft" />
+
+                        <TextView
+                            android:id="@+id/icons_tinted"
+                            style="@style/SetSeg"
+                            android:text="@string/icons_tinted" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/look_icon_preview"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/SheetSection.Tight"
+                    android:text="@string/appearance_glass" />
+
+                <LinearLayout
+                    style="@style/SetGroup"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="10dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/seg_track"
+                        android:orientation="horizontal"
+                        android:padding="3dp">
+
+                        <TextView
+                            android:id="@+id/glass_darker"
+                            style="@style/SetSeg"
+                            android:text="@string/glass_darker" />
+
+                        <TextView
+                            android:id="@+id/glass_standard"
+                            style="@style/SetSeg"
+                            android:text="@string/glass_standard" />
+
+                        <TextView
+                            android:id="@+id/glass_lighter"
+                            style="@style/SetSeg"
+                            android:text="@string/glass_lighter" />
+                    </LinearLayout>
+
+                    <View style="@style/SetDivider" />
+
+                    <LinearLayout
+                        style="@style/SetRow"
+                        android:layout_height="48dp">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/settings_warm" />
+
+                        <ru.efim.padoslauncher.IosSwitch
+                            android:id="@+id/look_warm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/settings_warm" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</FrameLayout>

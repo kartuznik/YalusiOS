@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PadOS</string>
+    <string name="all_apps">Все приложения</string>
+    <string name="search_hint">Поиск приложений</string>
+    <string name="dot">·</string>
+    <string name="weather_placeholder">Погода…</string>
+    <string name="weather_line">%1$s %2$s</string>
+    <string name="weather_updating">Обновляю погоду…</string>
+    <string name="weather_failed">Не удалось обновить погоду</string>
+    <string name="battery">%1$d%%</string>
+    
+
+    <string name="tab_calendar">Календарь</string>
+    <string name="tab_note">Заметка</string>
+    <string name="note_editor_title">Заметка</string>
+    <string name="control_center">Пункт управления</string>
+    <string name="cc_wifi">Wi-Fi</string>
+    <string name="cc_rotate">Автоповорот</string>
+    <string name="cc_on">Включён</string>
+    <string name="cc_off">Выключен</string>
+    <string name="cc_prev">Предыдущий трек</string>
+    <string name="cc_play_pause">Пауза или воспроизведение</string>
+    <string name="cc_next">Следующий трек</string>
+    <string name="cc_brightness">Яркость</string>
+    <string name="cc_volume">Громкость</string>
+    <string name="cc_need_write_settings">Разрешите PadOS изменять системные настройки</string>
+    <string name="cc_bt">Bluetooth</string>
+    <string name="cc_bt_none">Нет адаптера</string>
+    <string name="cc_turning_on">Включается…</string>
+    <string name="cc_turning_off">Выключается…</string>
+    <string name="cc_rotate_short">Поворот</string>
+    <string name="cc_dnd">Не беспокоить</string>
+    <string name="cc_night">Ночной режим</string>
+    <string name="cc_nothing_playing">Ничего не воспроизводится</string>
+    <string name="cc_no_settings">Этот экран настроек недоступен</string>
+
+    <string name="nc_title">Уведомления</string>
+    <string name="nc_clear">Очистить</string>
+    <string name="nc_empty">Нет новых уведомлений</string>
+    <string name="nc_no_access">PadOS не видит уведомления:\nнужен доступ к уведомлениям</string>
+    <string name="nc_allow">Открыть настройки доступа</string>
+    <string name="nc_now">сейчас</string>
+    <string name="nc_more">Ещё %1$d</string>
+    <string name="nc_dismiss">Убрать</string>
+    <string name="nc_pill">Уведомления: %1$d</string>
+    <string name="nc_system_shade">Системная шторка</string>
+    <string name="calendar_missing">Не нашлось приложения календаря</string>
+    <string name="quick_search_hint">Поиск</string>
+    <string name="search_nothing">Ничего не найдено</string>
+    <string name="note_done">Готово</string>
+
+    <string name="menu_dock_add">Закрепить в доке</string>
+    <string name="menu_dock_remove">Убрать из дока</string>
+    <string name="menu_home_add">На главный экран</string>
+    <string name="menu_home_remove">Убрать с экрана</string>
+    <string name="menu_about">О приложении</string>
+    <string name="menu_uninstall">Удалить приложение</string>
+
+    <string name="launch_failed">Не удалось открыть «%1$s»</string>
+    <string name="menu_edit_home">Изменить главный экран</string>
+    <string name="folder_partly_dissolved">Не поместилось на главный экран: %1$d в папке «%2$s»</string>
+    <string name="folder_app_to_library">Главный экран заполнен — приложение осталось во «Всех приложениях»</string>
+    <string name="menu_folder_remove">Убрать из папки</string>
+    <string name="menu_folder_dissolve">Расформировать папку</string>
+    <string name="menu_folder_rename">Переименовать</string>
+
+    <string name="edit_remove">Убрать с главного</string>
+    <string name="folder_default">Папка</string>
+    <string name="folder_add">Добавить</string>
+
+    <string name="settings_title">Настройки PadOS</string>
+    <string name="settings_home">Главный экран</string>
+    <string name="settings_labels">Подписи под иконками</string>
+    <string name="settings_badges">Бейджи уведомлений</string>
+    <string name="settings_badges_no_access">нет доступа — нажмите, чтобы разрешить</string>
+    <string name="settings_edit_home">Изменить главный экран</string>
+    <string name="settings_edit_home_sub">папки, порядок</string>
+    <string name="glass_darker">Темнее</string>
+    <string name="glass_standard">Стандарт</string>
+    <string name="glass_lighter">Светлее</string>
+    <string name="settings_hidden">Скрытые приложения</string>
+    <string name="settings_reset">Сбросить раскладку по умолчанию</string>
+    <string name="settings_reset_title">Сбросить раскладку?</string>
+    <string name="settings_reset_message">Главный экран и док вернутся к исходному виду, папки будут удалены. Сами приложения останутся.</string>
+    <string name="settings_reset_ok">Сбросить</string>
+    <string name="settings_cancel">Отмена</string>
+    <string name="settings_version">PadOS %1$s</string>
+
+    <string name="settings_recents">Недавние в доке</string>
+    <string name="settings_look">Оформление</string>
+    <string name="settings_accent">Акцентный цвет</string>
+    <string name="accent_blue">Синий iPad</string>
+    <string name="accent_lavender">Лаванда</string>
+    <string name="accent_pink">Розовый</string>
+    <string name="accent_emerald">Изумруд</string>
+    <string name="settings_clock">Стиль часов</string>
+    <string name="clock_thin">Тонкий iOS</string>
+    <string name="clock_round">Округлый мягкий</string>
+    <string name="clock_classic">Классический</string>
+    <string name="settings_icons">Тёмные иконки</string>
+    <string name="icons_off">Выкл</string>
+    <string name="icons_soft">Мягкие</string>
+    <string name="icons_tinted">В тон акцента</string>
+    <string name="settings_greeting">Приветствие над часами</string>
+    <string name="settings_warm">Тёплый тон вечером</string>
+    <string name="settings_walls">Обои</string>
+    <string name="wall_system">Системные</string>
+    <string name="wall_dusk">Сумерки</string>
+    <string name="wall_aurora">Аврора</string>
+    <string name="wall_ocean">Океан</string>
+    <string name="wall_rose">Роза</string>
+    <string name="wall_graphite">Графит</string>
+
+    <string name="greeting_morning">Доброе утро</string>
+    <string name="greeting_day">Добрый день</string>
+    <string name="greeting_evening">Добрый вечер</string>
+    <string name="greeting_night">Доброй ночи</string>
+    <string name="greeting_with_name">%1$s, %2$s</string>
+
+    <string name="sheet_clock_title">Часы и приветствие</string>
+    <string name="sheet_greeting_section">Приветствие</string>
+    <string name="greeting_name">Имя в приветствии</string>
+    <string name="greeting_name_hint">Имя</string>
+    <string name="settings_look_sub">обои, цвет, иконки</string>
+    <string name="settings_clock_sub">%1$s · %2$s</string>
+    <string name="appearance_glass">Стекло</string>
+
+    <string name="weather_city">Волгоград</string>
+    <string name="weather_feels">Ощущается</string>
+    <string name="weather_wind">Ветер</string>
+    <string name="weather_humidity">Влажность</string>
+    <string name="weather_wind_value">%1$.0f м/с, %2$s</string>
+    <string name="weather_hourly">Почасовой прогноз</string>
+    <string name="weather_days">Прогноз на 5 дней</string>
+    <string name="weather_now">Сейчас</string>
+    <string name="weather_today">Сегодня</string>
+    <string name="weather_today_range">Сегодня %1$s … %2$s</string>
+    <string name="weather_updated">Open-Meteo · обновлено в %1$s</string>
+    <string name="weather_stale">Нет сети · данные от %1$s</string>
+</resources>

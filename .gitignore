@@ -1,0 +1,22 @@
+# Signing keys and local secrets
+signing/
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Gradle and build outputs
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local agent reports and device screenshots
+agent_report/

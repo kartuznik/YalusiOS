@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  «Часы и приветствие» (tap on the clock). The window doesn't resize for the keyboard (adjustNothing) and
+  Gboard takes half the screen, so the panel sits at the top and the name field comes right after the header.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#73000000"
+    android:clickable="true"
+    android:focusable="true">
+
+    <FrameLayout
+        android:id="@+id/sheet_panel"
+        style="@style/SheetPanel"
+        android:layout_width="@dimen/sheet_width"
+        android:layout_gravity="top|center_horizontal">
+
+        <ScrollView
+            android:id="@+id/sheet_scroll"
+            style="@style/SheetScroll">
+
+            <LinearLayout style="@style/SheetBody">
+
+                <LinearLayout style="@style/SheetHeader">
+
+                    <TextView
+                        style="@style/SheetTitle"
+                        android:text="@string/sheet_clock_title" />
+
+                    <TextView
+                        android:id="@+id/sheet_done"
+                        style="@style/SheetDone" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/SheetSection"
+                    android:text="@string/sheet_greeting_section" />
+
+                <LinearLayout
+                    style="@style/SetGroup"
+                    android:orientation="vertical">
+
+                    <LinearLayout style="@style/SetRow">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/settings_greeting" />
+
+                        <ru.efim.padoslauncher.IosSwitch
+                            android:id="@+id/clock_greeting"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/settings_greeting" />
+                    </LinearLayout>
+
+                    <View style="@style/SetDivider" />
+
+                    <LinearLayout style="@style/SetRow">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/greeting_name" />
+
+                        <EditText
+                            android:id="@+id/clock_name"
+                            android:layout_width="180dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/search_glass"
+                            android:hint="@string/greeting_name_hint"
+                            android:imeOptions="actionDone|flagNoExtractUi"
+                            android:importantForAutofill="no"
+                            android:inputType="textPersonName|textCapWords"
+                            android:maxLength="20"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:singleLine="true"
+                            android:textColor="@color/white"
+                            android:textColorHint="@color/hint"
+                            android:textSize="16sp" />
+                    </LinearLayout>
+                </LinearLayout>
+                <TextView
+                    style="@style/SheetSection"
+                    android:text="@string/settings_clock" />
+
+                <LinearLayout
+                    android:id="@+id/clock_tiles"
+                    style="@style/SetGroup"
+                    android:orientation="horizontal"
+                    android:padding="10dp" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</FrameLayout>
