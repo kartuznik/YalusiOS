@@ -90,7 +90,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var batteryText: TextView
     private lateinit var batteryGlyph: BatteryGlyph
     private lateinit var statusBar: View
-    private lateinit var statusBatteryText: TextView
     private lateinit var statusBattery: BatteryGlyph
     private lateinit var statusWifi: WifiGlyph
     private lateinit var statusIcons: StatusIconsView
@@ -255,11 +254,10 @@ class MainActivity : AppCompatActivity() {
         dateText = findViewById(R.id.date_text)
         batteryText = findViewById(R.id.battery_text)
         val density = resources.displayMetrics.density
-        batteryGlyph = BatteryGlyph(density)
+        batteryGlyph = BatteryGlyph(this, density)
         findViewById<ImageView>(R.id.battery_glyph).setImageDrawable(batteryGlyph)
         statusBar = findViewById(R.id.status_bar)
-        statusBatteryText = findViewById(R.id.status_battery_text)
-        statusBattery = BatteryGlyph(density)
+        statusBattery = BatteryGlyph(this, density, showPercentInside = true)
         findViewById<ImageView>(R.id.status_battery).setImageDrawable(statusBattery)
         statusWifi = WifiGlyph(density)
         findViewById<ImageView>(R.id.status_wifi).setImageDrawable(statusWifi)
@@ -460,6 +458,12 @@ class MainActivity : AppCompatActivity() {
             trimOnResume = false
             scheduleRenderTrim()
         }
+        if (LockController.shouldShow(this)) LockController.show(this, charge = false)
+        else if (intent.getBooleanExtra(LockController.EXTRA_NOTE, false)) {
+            intent.removeExtra(LockController.EXTRA_NOTE)
+            setCardMode(LayoutPrefs.MODE_NOTE)
+            openNoteEditor()
+        }
     }
 
     override fun onStart() {
@@ -503,6 +507,12 @@ class MainActivity : AppCompatActivity() {
         closeControlCenter(animate = false)
         closeSearch(animate = false)
         closeLibrary()
+        if (LockController.shouldShow(this)) LockController.show(this, charge = false)
+        else if (intent.getBooleanExtra(LockController.EXTRA_NOTE, false)) {
+            intent.removeExtra(LockController.EXTRA_NOTE)
+            setCardMode(LayoutPrefs.MODE_NOTE)
+            openNoteEditor()
+        }
     }
 
     override fun onDestroy() {
@@ -1067,6 +1077,7 @@ class MainActivity : AppCompatActivity() {
             GlassSheet.APPEARANCE -> R.layout.appearance_sheet
             GlassSheet.CLOCK -> R.layout.clock_sheet
             GlassSheet.HIDDEN -> R.layout.hidden_sheet
+            GlassSheet.LOCK_LEFT, GlassSheet.LOCK_RIGHT -> R.layout.lock_pick_sheet
             else -> R.layout.settings_overlay
         }
         val view = layoutInflater.inflate(layout, root, false)
@@ -1087,6 +1098,8 @@ class MainActivity : AppCompatActivity() {
                 AppearanceSheet(this, view, prefs, app.icons, { byPkg[it] }, app::systemThumb, sheetHost, onClosed)
             GlassSheet.CLOCK -> ClockSheet(this, view, prefs, sheetHost, onClosed)
             GlassSheet.HIDDEN -> HiddenSheet(this, view, prefs, app.icons, { apps }, sheetHost, onClosed)
+            GlassSheet.LOCK_LEFT -> LockPickSheet(this, view, prefs, app.icons, true, { apps }, onClosed)
+            GlassSheet.LOCK_RIGHT -> LockPickSheet(this, view, prefs, app.icons, false, { apps }, onClosed)
             else -> SettingsController(this, view, prefs, sheetHost, onClosed)
         }
         sheet = s
@@ -2279,7 +2292,6 @@ class MainActivity : AppCompatActivity() {
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val pct = level * 100 / scale
         batteryText.text = getString(R.string.battery, pct)
-        statusBatteryText.text = batteryText.text
         batteryGlyph.set(pct, charging)
         statusBattery.set(pct, charging)
     }
@@ -2333,6 +2345,8 @@ class MainActivity : AppCompatActivity() {
         const val MENU_FROM_LIBRARY = 0
         const val MENU_FROM_HOME = 1
         const val MENU_FROM_DOCK = 2
+
+        const val EXTRA_NOTE = "open_note"
 
         @Suppress("DEPRECATION")
         const val IMMERSIVE_FLAGS = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or

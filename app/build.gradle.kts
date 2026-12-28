@@ -18,8 +18,8 @@ android {
         applicationId = "ru.efim.padoslauncher"
         minSdk = 27
         targetSdk = 34
-        versionCode = 17
-        versionName = "1.7.1"
+        versionCode = 22
+        versionName = "1.7.2"
         resourceConfigurations += listOf("ru")
     }
 

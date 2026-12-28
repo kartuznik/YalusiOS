@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- YalusiOS lock screen. The whole page follows the upward swipe. No teaching text. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lock_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/lock_shift"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/lock_status"
+            android:layout_width="match_parent"
+            android:layout_height="26dp"
+            android:gravity="center_vertical|end"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
+
+            <ru.efim.padoslauncher.StatusIconsView
+                android:id="@+id/status_icons"
+                android:layout_width="wrap_content"
+                android:layout_height="13dp"
+                android:layout_marginEnd="6dp"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/status_wifi"
+                android:layout_width="17dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="8dp" />
+
+            <ImageView
+                android:id="@+id/status_battery"
+                android:layout_width="@dimen/status_battery_w"
+                android:layout_height="@dimen/status_battery_h" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/lock_hero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:id="@+id/lock_clock_block"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextClock
+                    android:id="@+id/lock_clock"
+                    style="@style/Clock"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp"
+                    android:textSize="@dimen/clock_text" />
+
+                <TextView
+                    android:id="@+id/lock_date"
+                    style="@style/ShadowText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/lock_meta"
+                    style="@style/ShadowText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/lock_charge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/lock_charge_label"
+                    style="@style/ShadowText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/inter_medium"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="22sp" />
+
+                <ru.efim.padoslauncher.ChargeBatteryView
+                    android:id="@+id/lock_charge_battery"
+                    android:layout_width="161dp"
+                    android:layout_height="60dp"
+                    android:layout_marginTop="16dp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/lock_player"
+            android:layout_width="@dimen/nc_width"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/lock_art"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/cc_art"
+                android:scaleType="centerCrop" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/lock_track"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/inter_medium"
+                    android:singleLine="true"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/lock_artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:textColor="@color/chip_dim"
+                    android:textSize="13sp" />
+
+                <View
+                    android:id="@+id/lock_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/cc_progress_track" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/lock_play"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:padding="6dp"
+                android:src="@drawable/ic_pause" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/lock_notes"
+            android:layout_width="@dimen/nc_width"
+            android:layout_height="0dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1">
+
+            <ru.efim.padoslauncher.MaxHeightRecyclerView
+                android:id="@+id/nc_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:overScrollMode="never"
+                android:scrollbars="none" />
+
+            <!-- NotificationCenter looks these up; the lock screen keeps them hidden. -->
+            <LinearLayout
+                android:id="@+id/nc_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/nc_empty_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/nc_allow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/nc_clear"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/nc_shade"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/nc_date"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+            <TextClock
+                android:id="@+id/nc_clock"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/nc_column"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="88dp">
+
+            <ImageView
+                android:id="@+id/lock_left"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="28dp"
+                android:padding="18dp"
+                android:scaleType="centerInside"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/lock_right"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="28dp"
+                android:padding="18dp"
+                android:scaleType="centerInside"
+                android:visibility="gone" />
+
+            <View
+                android:id="@+id/lock_bar"
+                android:layout_width="120dp"
+                android:layout_height="5dp"
+                android:layout_gravity="center_horizontal|bottom"
+                android:layout_marginBottom="10dp"
+                android:background="#99FFFFFF" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

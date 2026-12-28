@@ -21,6 +21,7 @@ class SettingsController(
     private val recents: IosSwitch = root.findViewById(R.id.settings_recents)
     private val badges: IosSwitch = root.findViewById(R.id.settings_badges)
     private val badgesSub: TextView = root.findViewById(R.id.settings_badges_sub)
+    private val lock: IosSwitch = root.findViewById(R.id.settings_lock)
     private val notify = (activity.application as PadOSApp).notify
 
     init {
@@ -44,6 +45,13 @@ class SettingsController(
         root.findViewById<View>(R.id.settings_look).setOnClickListener { host.openSheet(APPEARANCE) }
         root.findViewById<View>(R.id.settings_clock).setOnClickListener { host.openSheet(CLOCK) }
         root.findViewById<View>(R.id.settings_hidden).setOnClickListener { host.openSheet(HIDDEN) }
+        lock.onChange = { on ->
+            prefs.lockEnabled = on
+            prefs.applySystemSwipe(activity, disable = on)
+            if (!on) LockController.unlocked()
+        }
+        root.findViewById<View>(R.id.settings_lock_left).setOnClickListener { host.openSheet(LOCK_LEFT) }
+        root.findViewById<View>(R.id.settings_lock_right).setOnClickListener { host.openSheet(LOCK_RIGHT) }
         root.findViewById<View>(R.id.settings_reset).setOnClickListener { confirmReset() }
         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
         root.findViewById<TextView>(R.id.settings_version).text = activity.getString(R.string.settings_version, version)
@@ -59,6 +67,17 @@ class SettingsController(
         root.findViewById<TextView>(R.id.settings_clock_sub).text =
             if (prefs.greeting && name.isNotBlank()) activity.getString(R.string.settings_clock_sub, style, name) else style
         root.findViewById<TextView>(R.id.settings_hidden_count).text = prefs.hidden.size.toString()
+        lock.setChecked(prefs.lockEnabled, animate = false)
+        root.findViewById<TextView>(R.id.settings_lock_left_sub).text = lockLabel(prefs.lockLeft)
+        root.findViewById<TextView>(R.id.settings_lock_right_sub).text = lockLabel(prefs.lockRight)
+    }
+
+    private fun lockLabel(choice: String): String = when (choice) {
+        LockController.BTN_TORCH -> activity.getString(R.string.lock_torch)
+        LockController.BTN_NOTE -> activity.getString(R.string.lock_note)
+        LockController.BTN_NONE -> activity.getString(R.string.lock_hide)
+        else -> (activity.application as PadOSApp).appList?.firstOrNull { it.pkg == choice }?.label
+            ?: choice
     }
 
     /** The row explains itself; only a missing system access gets a line under it. */
@@ -77,5 +96,10 @@ class SettingsController(
 
     private companion object {
         const val LISTENER_SETTINGS = "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"
+        const val APPEARANCE = GlassSheet.APPEARANCE
+        const val CLOCK = GlassSheet.CLOCK
+        const val HIDDEN = GlassSheet.HIDDEN
+        const val LOCK_LEFT = GlassSheet.LOCK_LEFT
+        const val LOCK_RIGHT = GlassSheet.LOCK_RIGHT
     }
 }

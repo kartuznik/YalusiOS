@@ -17,6 +17,7 @@ class MaxHeightRecyclerView @JvmOverloads constructor(
 
     var maxHeightPx = Int.MAX_VALUE
         set(value) {
+            if (field == value) return
             field = value
             requestLayout()
         }

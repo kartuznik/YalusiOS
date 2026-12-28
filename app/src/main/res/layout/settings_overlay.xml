@@ -154,6 +154,63 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <TextView
+                    style="@style/SheetSection"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/lock_section" />
+
+                <LinearLayout
+                    style="@style/SetGroup"
+                    android:orientation="vertical">
+
+                    <LinearLayout style="@style/SetRow.Compact">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/lock_toggle" />
+
+                        <ru.efim.padoslauncher.IosSwitch
+                            android:id="@+id/settings_lock"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/lock_toggle" />
+                    </LinearLayout>
+
+                    <View style="@style/SetDivider" />
+
+                    <LinearLayout
+                        android:id="@+id/settings_lock_left"
+                        style="@style/SetRow.Compact">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/lock_left" />
+
+                        <TextView
+                            android:id="@+id/settings_lock_left_sub"
+                            style="@style/SheetRowSub" />
+
+                        <ImageView style="@style/SheetChevron" />
+                    </LinearLayout>
+
+                    <View style="@style/SetDivider" />
+
+                    <LinearLayout
+                        android:id="@+id/settings_lock_right"
+                        style="@style/SetRow.Compact">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/lock_right" />
+
+                        <TextView
+                            android:id="@+id/settings_lock_right_sub"
+                            style="@style/SheetRowSub" />
+
+                        <ImageView style="@style/SheetChevron" />
+                    </LinearLayout>
+                </LinearLayout>
+
                 <LinearLayout
                     android:id="@+id/settings_hidden"
                     style="@style/SetGroup"

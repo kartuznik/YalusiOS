@@ -114,5 +114,7 @@ abstract class GlassSheet(
         const val APPEARANCE = "appearance"
         const val CLOCK = "clock"
         const val HIDDEN = "hidden"
+        const val LOCK_LEFT = "lock_left"
+        const val LOCK_RIGHT = "lock_right"
     }
 }

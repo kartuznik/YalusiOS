@@ -12,6 +12,11 @@ class NotifyListener : NotificationListenerService() {
 
     private val hub get() = (application as PadOSApp).notify
 
+    override fun onCreate() {
+        super.onCreate()
+        LockController.start(this)
+    }
+
     override fun onListenerConnected() {
         val active = try {
             activeNotifications

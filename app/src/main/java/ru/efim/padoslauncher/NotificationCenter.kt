@@ -53,6 +53,8 @@ class NotificationCenter(
     private val onCovered: (Boolean) -> Unit,
     private val onClosed: () -> Unit,
 ) {
+    /** Lock screen: the same cards, without the centre header and without the empty-state text. */
+    var embedded: Boolean = false
     private val density = activity.resources.displayMetrics.density
     private val list: MaxHeightRecyclerView = root.findViewById(R.id.nc_list)
     private val empty: View = root.findViewById(R.id.nc_empty)
@@ -80,8 +82,8 @@ class NotificationCenter(
     val isOpen: Boolean get() = root.visibility == View.VISIBLE
 
     init {
-        root.setOnClickListener { close() }
-        root.findViewById<TextView>(R.id.nc_date).text =
+        if (!embedded) root.setOnClickListener { close() }
+        if (!embedded) root.findViewById<TextView>(R.id.nc_date).text =
             SimpleDateFormat("EEEE, d MMMM", RU).format(Date()).replaceFirstChar { it.titlecase(RU) }
         list.layoutManager = rowsLayout
         list.adapter = adapter
@@ -118,12 +120,35 @@ class NotificationCenter(
     fun open() {
         swipe.attachToRecyclerView(list)
         hub.observe(observer)
+        if (embedded) {
+            root.setOnClickListener(null)
+            root.isClickable = false
+        }
         refresh()
+        if (embedded) {
+            root.visibility = View.VISIBLE
+            fitList()
+            return
+        }
         root.visibility = View.VISIBLE
         root.alpha = 0f
         list.translationY = -activity.resources.getDimension(R.dimen.overlay_slide)
         root.animate().alpha(1f).setDuration(180).setInterpolator(DECELERATE).withEndAction { onCovered(true) }.start()
         list.animate().translationY(0f).setDuration(220).setInterpolator(DECELERATE).withEndAction(::makeSpare).start()
+    }
+
+    fun fitEmbedded() {
+        if (embedded) fitList()
+    }
+
+    /** Drops the list, the hub subscription and the swipe helper. The lock screen calls this on destroy. */
+    fun release() {
+        hub.unobserve(observer)
+        Looper.myQueue().removeIdleHandler(spareMaker)
+        swipe.attachToRecyclerView(null)
+        list.adapter = null
+        adapter.rows = emptyList()
+        expanded.clear()
     }
 
     fun close(animate: Boolean = true) {
@@ -145,6 +170,11 @@ class NotificationCenter(
 
     /** The list may grow down to just above the bottom inset; taps below it close the centre. */
     private fun fitList() {
+        if (embedded) {
+            val h = root.height
+            if (h > 0 && list.maxHeightPx != h) list.maxHeightPx = h
+            return
+        }
         fitColumn()
         val h = root.height - root.paddingTop - root.paddingBottom
         if (h <= 0) return
@@ -423,6 +453,10 @@ class NotificationCenter(
     private fun showState() {
         val access = hasAccess()
         val none = adapter.rows.isEmpty()
+        if (embedded) {
+            empty.visibility = View.GONE
+            return
+        }
         empty.visibility = if (none) View.VISIBLE else View.GONE
         emptyText.setText(if (access) R.string.nc_empty else R.string.nc_no_access)
         allow.visibility = if (access) View.GONE else View.VISIBLE

@@ -62,7 +62,7 @@ class GlassDrawable private constructor(
         val sheenColor = if (level == LEVEL_LIGHTER) 0x40FFFFFF else 0x33FFFFFF
         sheen.shader = LinearGradient(0f, box.top, 0f, box.top + box.height() * 0.55f, sheenColor, 0, Shader.TileMode.CLAMP)
         highlight.shader = LinearGradient(
-            box.left + radius * 0.6f, 0f, box.right - radius * 0.6f, 0f,
+            box.left + radius, 0f, box.right - radius, 0f,
             intArrayOf(0, HIGHLIGHT, HIGHLIGHT, 0), floatArrayOf(0f, 0.2f, 0.8f, 1f), Shader.TileMode.CLAMP,
         )
     }
@@ -75,8 +75,11 @@ class GlassDrawable private constructor(
         canvas.drawRoundRect(box, r, r, sheen)
         canvas.drawRoundRect(box, r, r, grainPaint)
         canvas.drawRoundRect(edge, r, r, stroke)
-        val y = box.top + hairline * 1.5f
-        canvas.drawLine(box.left + r * 0.6f, y, box.right - r * 0.6f, y, highlight)
+        // A circle has no flat top, so the straight highlight would stick out past the rim.
+        if (box.width() > r * 2f + hairline * 2f) {
+            val y = box.top + hairline * 1.5f
+            canvas.drawLine(box.left + r, y, box.right - r, y, highlight)
+        }
     }
 
     override fun setAlpha(alpha: Int) {

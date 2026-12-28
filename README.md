@@ -36,4 +36,4 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ## Версии
 
-Текущая версия: 1.7.1 (versionCode 17).
+Текущая версия: 1.7.2 (versionCode 22).

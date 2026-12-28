@@ -55,5 +55,7 @@
     <dimen name="chip_wx_icon">22dp</dimen>
     <dimen name="battery_glyph_w">23dp</dimen>
     <dimen name="battery_glyph_h">11dp</dimen>
+    <dimen name="status_battery_w">46dp</dimen>
+    <dimen name="status_battery_h">15dp</dimen>
     <dimen name="edge_band_slack">8dp</dimen>
 </resources>

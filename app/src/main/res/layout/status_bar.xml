@@ -36,13 +36,8 @@
         android:layout_height="13dp"
         android:layout_marginEnd="10dp" />
 
-    <TextView
-        android:id="@+id/status_battery_text"
-        style="@style/StatusText" />
-
     <ImageView
         android:id="@+id/status_battery"
-        android:layout_width="@dimen/battery_glyph_w"
-        android:layout_height="@dimen/battery_glyph_h"
-        android:layout_marginStart="6dp" />
+        android:layout_width="@dimen/status_battery_w"
+        android:layout_height="@dimen/status_battery_h" />
 </LinearLayout>

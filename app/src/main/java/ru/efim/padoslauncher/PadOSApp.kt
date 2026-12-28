@@ -52,6 +52,7 @@ class PadOSApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        LockController.start(this)
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 systemId = Int.MIN_VALUE

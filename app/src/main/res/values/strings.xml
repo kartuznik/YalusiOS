@@ -87,6 +87,16 @@
     <string name="settings_reset_ok">Сбросить</string>
     <string name="settings_cancel">Отмена</string>
     <string name="settings_version">YalusiOS %1$s</string>
+    <string name="lock_section">Экран блокировки</string>
+    <string name="lock_toggle">Экран блокировки</string>
+    <string name="lock_left">Левая кнопка</string>
+    <string name="lock_right">Правая кнопка</string>
+    <string name="lock_hide">Не показывать</string>
+    <string name="lock_torch">Фонарик</string>
+    <string name="lock_note">Заметка на сегодня</string>
+    <string name="lock_charging">Зарядка %1$d%%</string>
+    <string name="lock_charge_now">Заряд: %1$d%%</string>
+    <string name="lock_admin_explain">Нужно, чтобы погасить экран после короткого показа зарядки. Данные не стираются.</string>
 
     <string name="settings_recents">Недавние в доке</string>
     <string name="settings_look">Оформление</string>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#8C000000"
+    android:clickable="true"
+    android:focusable="true">
+
+    <FrameLayout
+        android:id="@+id/sheet_panel"
+        style="@style/SheetPanel"
+        android:layout_width="@dimen/sheet_width"
+        android:layout_gravity="center">
+
+        <ScrollView
+            android:id="@+id/sheet_scroll"
+            style="@style/SheetScroll">
+
+            <LinearLayout style="@style/SheetBody">
+
+                <LinearLayout style="@style/SheetHeader">
+
+                    <TextView
+                        android:id="@+id/lock_pick_title"
+                        style="@style/SheetTitle" />
+
+                    <TextView
+                        android:id="@+id/sheet_done"
+                        style="@style/SheetDone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/lock_pick_list"
+                    style="@style/SetGroup"
+                    android:orientation="vertical"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</FrameLayout>
