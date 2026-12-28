@@ -43,6 +43,7 @@
     <string name="nc_now">сейчас</string>
     <string name="nc_more">Ещё %1$d</string>
     <string name="nc_dismiss">Убрать</string>
+    <string name="nc_collapse">Свернуть</string>
     <string name="nc_pill">Уведомления: %1$d</string>
     <string name="nc_system_shade">Системная шторка</string>
     <string name="calendar_missing">Не нашлось приложения календаря</string>

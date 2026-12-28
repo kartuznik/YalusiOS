@@ -6,6 +6,7 @@ import android.animation.ArgbEvaluator
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
@@ -29,6 +30,7 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.text.InputFilter
@@ -159,12 +161,19 @@ class MainActivity : AppCompatActivity() {
 
     /** Recently used apps shown in the dock after the pinned ones. */
     private var recentPkgs: List<String> = emptyList()
-    private val backdropListener: () -> Unit = { invalidateGlass() }
+    private val backdropListener: () -> Unit = {
+        if (Backdrop.current == null) coverHome(false)
+        invalidateGlass()
+    }
+    /** Views of the home screen that are not drawn now (see [coverHome]). */
+    private val covered = ArrayList<View>()
 
     /** The long-press context menu, drawn inside this window (see [GlassMenu]). */
     private lateinit var menu: GlassMenu
     private var returningFromApp = false
     private var resumed = false
+    /** The next resume follows a start or another app, not a plain unlock: only then the caches are worth a trim. */
+    private var trimOnResume = true
 
     private val noteEditorOpen: Boolean get() = noteEditor.visibility == View.VISIBLE
     private val libraryOpen: Boolean get() = library?.visibility == View.VISIBLE
@@ -196,6 +205,7 @@ class MainActivity : AppCompatActivity() {
             updateDate()
             updateTimeOfDay()
             monthView.invalidate()
+            nc?.refreshTimes()
             refreshWeather(force = false)
             app.weather.cached()?.let(::showWeather)
         }
@@ -211,14 +221,9 @@ class MainActivity : AppCompatActivity() {
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            intent.data?.schemeSpecificPart?.let { app.icons.evictPackage(it) }
-            reloadApps()
-        }
-    }
-
-    private val unlockReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (resumed && !anyOverlayOpen) flyInIcons()
+            val pkg = intent.data?.schemeSpecificPart
+            pkg?.let { app.icons.evictPackage(it) }
+            reloadApps(changedPkg = pkg)
         }
     }
 
@@ -397,7 +402,6 @@ class MainActivity : AppCompatActivity() {
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         })
-        registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
         app.notify.observe(notifyObserver)
 
         applyCardMode(app.layoutPrefs.cardMode, animate = false)
@@ -406,6 +410,11 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState?.getBoolean(STATE_EDIT) == true) setEditMode(true)
         pendingSheet = savedInstanceState?.getString(STATE_SHEET)
         pendingSheetScroll = savedInstanceState?.getInt(STATE_SHEET_SCROLL) ?: 0
+        app.appList?.let { list ->
+            setApps(list)
+            if (prefs.dockRecents) recentPkgs = app.recentList.take(recentCount())
+            bindHome()
+        }
         reloadApps()
         applyBadges()
     }
@@ -447,8 +456,27 @@ class MainActivity : AppCompatActivity() {
             returningFromApp = false
             if (!anyOverlayOpen) flyInIcons()
         }
-        scheduleRenderTrim()
+        if (trimOnResume) {
+            trimOnResume = false
+            scheduleRenderTrim()
+        }
     }
+
+    override fun onStart() {
+        super.onStart()
+        main.removeCallbacks(fullTrim)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations || !otherAppInFront()) return
+        trimOnResume = true
+        main.postDelayed(fullTrim, FULL_TRIM_DELAY_MS)
+    }
+
+    /** For a stopped home: the screen is on and unlocked, so what covers it is an app and not the lock screen. */
+    private fun otherAppInFront() = getSystemService(PowerManager::class.java).isInteractive &&
+        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     override fun onPause() {
         resumed = false
@@ -479,8 +507,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         main.removeCallbacks(reimmerse)
+        main.removeCallbacks(fullTrim)
         unregisterReceiver(packageReceiver)
-        unregisterReceiver(unlockReceiver)
         app.notify.unobserve(notifyObserver)
         control?.stop()
         if (app.onBackdropChanged === backdropListener) app.onBackdropChanged = null
@@ -643,7 +671,8 @@ class MainActivity : AppCompatActivity() {
         if (editMode) trackEditExitTap(ev)
         if (emptyPressFired) return true
         when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (swipeTracking && !swipeFired && !longPressInGesture) {
+            // Once the calendar follows the finger sideways, the rest of the gesture is its own.
+            MotionEvent.ACTION_MOVE -> if (swipeTracking && !swipeFired && !longPressInGesture && !monthView.dragging) {
                 val dx = ev.x - downX
                 val dy = ev.y - downY
                 if (abs(dy) > swipeMin && abs(dy) > abs(dx) * 1.5f) {
@@ -729,17 +758,28 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- apps ----------
 
-    private fun reloadApps() {
+    private fun setApps(list: List<AppInfo>) {
+        apps = list
+        byPkg = LinkedHashMap<String, AppInfo>().apply { list.forEach { putIfAbsent(it.pkg, it) } }
+    }
+
+    /**
+     * Reads the app list again; the grid and the dock are rebuilt only when it differs from what they show.
+     * [changedPkg] was installed, updated or removed: its icon may be new even if the list is the same.
+     */
+    private fun reloadApps(changedPkg: String? = null) {
         app.io.execute {
             val list = app.appRepo.load()
             main.post {
+                app.appList = list
                 if (isDestroyed) return@post
-                apps = list
-                byPkg = LinkedHashMap<String, AppInfo>().apply { list.forEach { putIfAbsent(it.pkg, it) } }
-                if (!editMode || homeAdapter.items.isEmpty()) bindHome() else bindDock()
-                if (library != null) filterLibrary(librarySearch?.text?.toString().orEmpty())
-                if (searchOpen) filterSearch(searchInput?.text?.toString().orEmpty())
-                folders?.refresh()
+                if (list != apps || (changedPkg != null && changedPkg in byPkg)) {
+                    setApps(list)
+                    if (!editMode || homeAdapter.items.isEmpty()) bindHome() else bindDock()
+                    if (library != null) filterLibrary(librarySearch?.text?.toString().orEmpty())
+                    if (searchOpen) filterSearch(searchInput?.text?.toString().orEmpty())
+                    folders?.refresh()
+                }
                 updateRecents()
                 pendingSheet?.let {
                     pendingSheet = null
@@ -1193,16 +1233,29 @@ class MainActivity : AppCompatActivity() {
 
     private val renderTrim = Runnable {
         if (isDestroyed || anyOverlayOpen || menu.isOpen || !resumed) return@Runnable
+        trimRender(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        window.decorView.invalidate()
+    }
+
+    /**
+     * Another app has covered home for [FULL_TRIM_DELAY_MS]: the GL context goes too, and with it the memory the
+     * driver keeps after its peak. The system never asks for this itself, the notification listener keeps the
+     * process at foreground level. Not done with the screen off, so an unlock never has to rebuild the context.
+     */
+    private val fullTrim = Runnable {
+        if (!isDestroyed && otherAppInFront()) trimRender(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
+    private fun trimRender(level: Int) {
         try {
             val global = Class.forName("android.view.WindowManagerGlobal")
             val instance = global.getMethod("getInstance").invoke(null)
-            global.getMethod("trimMemory", Int::class.javaPrimitiveType)
-                .invoke(instance, ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            global.getMethod("trimMemory", Int::class.javaPrimitiveType).invoke(instance, level)
         } catch (_: Throwable) {
             // Hidden API; without it the caches just stay until the system trims them.
         }
-        window.decorView.invalidate()
     }
+
     /** Apps for «Все приложения» and folder pickers: everything except what the user hid. */
     private fun visibleApps(): List<AppInfo> {
         val hidden = app.layoutPrefs.hidden
@@ -1439,17 +1492,21 @@ class MainActivity : AppCompatActivity() {
         }
         val known = byPkg
         if (known.isEmpty()) return
-        val count = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 2 else 1
         val pinned = app.layoutPrefs.dock.toSet()
         app.io.execute {
-            val list = app.recents.query(count, pinned) { it in known }
+            val found = app.recents.query(RECENTS_LANDSCAPE, pinned) { it in known }
             main.post {
+                app.recentList = found
+                val list = found.take(recentCount())
                 if (isDestroyed || list == recentPkgs || !app.layoutPrefs.dockRecents) return@post
                 recentPkgs = list
                 bindDock()
             }
         }
     }
+
+    private fun recentCount() =
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) RECENTS_LANDSCAPE else 1
 
     private fun launch(info: AppInfo, from: View) {
         val intent = Intent(Intent.ACTION_MAIN)
@@ -1470,7 +1527,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Soft scale + fade for home icons when the user comes back (unlock / return from an app). */
+    /** Soft scale + fade for home icons when the user comes back from an app; an unlock shows them as they were. */
     private fun flyInIcons() {
         val views = (0 until favList.childCount).map { favList.getChildAt(it) } +
             (0 until dock.childCount).map { dock.getChildAt(it) }
@@ -1819,7 +1876,7 @@ class MainActivity : AppCompatActivity() {
     private fun openControlCenter() {
         if (controlOpen) return
         menu.dismiss(animate = false)
-        val v = controlView ?: inflateStub(R.id.cc_stub).also { root ->
+        val v = controlView ?: inflateControlCenter().also { root ->
             root.setOnClickListener { closeControlCenter() }
             controlView = root
             control = ControlCenter(
@@ -1837,8 +1894,25 @@ class MainActivity : AppCompatActivity() {
         val v = controlView ?: return
         if (v.visibility != View.VISIBLE) return
         control?.stop()
-        hideOverlay(v, -resources.getDimension(R.dimen.overlay_slide), animate)
+        hideOverlay(v, -resources.getDimension(R.dimen.overlay_slide), animate) { releaseControlCenter(v) }
         scheduleRenderTrim()
+    }
+
+    private fun inflateControlCenter(): View {
+        if (findViewById<ViewStub>(R.id.cc_stub) != null) return inflateStub(R.id.cc_stub)
+        val root = findViewById<FrameLayout>(R.id.root)
+        return layoutInflater.inflate(R.layout.control_center, root, false).also {
+            root.addView(it)
+            applyInsets(it)
+        }
+    }
+
+    /** Like the library: a closed panel leaves nothing behind; [ControlCenter.stop] has already dropped its listeners. */
+    private fun releaseControlCenter(v: View) {
+        if (controlView !== v || v.visibility == View.VISIBLE) return
+        (v.parent as? ViewGroup)?.removeView(v)
+        controlView = null
+        control = null
     }
 
     // ---------- notifications: badges, pill, notification centre ----------
@@ -1892,7 +1966,9 @@ class MainActivity : AppCompatActivity() {
         root.addView(v)
         applyInsets(v)
         ncView = v
-        nc = NotificationCenter(this, v, app.notify, app.icons, { byPkg[it] }, ::openNotification, ::openSystemShade) {
+        nc = NotificationCenter(
+            this, v, app.notify, app.icons, { byPkg[it] }, ::openNotification, ::openSystemShade, ::coverHome,
+        ) {
             root.removeView(v)
             if (ncView === v) {
                 ncView = null
@@ -1901,6 +1977,23 @@ class MainActivity : AppCompatActivity() {
             scheduleRenderTrim()
         }.also { it.open() }
         Haptics.tick(this)
+    }
+
+    /**
+     * Over the wallpaper the glass of the notification centre is opaque: while it covers everything, the home screen
+     * under it is not drawn. An empty clip changes neither the layout nor the visibility of the views.
+     */
+    private fun coverHome(on: Boolean) {
+        covered.forEach { it.clipBounds = null }
+        covered.clear()
+        if (!on || Backdrop.current == null) return
+        val root = findViewById<FrameLayout>(R.id.root)
+        for (i in 0 until root.childCount) {
+            val v = root.getChildAt(i)
+            if (v === ncView) break
+            v.clipBounds = Rect()
+            covered += v
+        }
     }
 
     private fun closeNotifications(animate: Boolean = true) = nc?.close(animate)
@@ -2233,6 +2326,8 @@ class MainActivity : AppCompatActivity() {
         const val STATE_SHEET_SCROLL = "sheet_scroll"
         const val STATE_EDIT = "edit_mode"
         const val RENDER_TRIM_DELAY_MS = 1500L
+        const val FULL_TRIM_DELAY_MS = 30_000L
+        const val RECENTS_LANDSCAPE = 2
         const val REIMMERSE_MS = 2800L
         const val REFOCUS_MS = 300L
         const val MENU_FROM_LIBRARY = 0

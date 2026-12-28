@@ -36,4 +36,4 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ## Версии
 
-Текущая версия: 1.7.0 (versionCode 15). История изменений ведётся в `agent_report/`.
+Текущая версия: 1.7.1 (versionCode 17).

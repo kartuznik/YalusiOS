@@ -1,0 +1,8 @@
+---
+description: Правила и файл передачи YalusiOS
+alwaysApply: true
+---
+
+- Перед любой задачей прочитай `YALUSIOS_RULES.md` в корне репозитория и `agent_report/HANDOFF.md`.
+- После каждого этапа перепиши `agent_report/HANDOFF.md` целиком, а не дописывай.
+- В `YALUSIOS_RULES.md` дописывай только новые решения Ефима. Если решение отменяет старое, замени старый пункт.

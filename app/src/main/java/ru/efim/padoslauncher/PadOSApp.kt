@@ -32,6 +32,13 @@ class PadOSApp : Application() {
     val io: ExecutorService = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
+    /**
+     * The last loaded app list and «Недавние», kept across activity re-creations: after a rotation the grid
+     * and the dock are on screen from the first frame. null until the first load of the process.
+     */
+    var appList: List<AppInfo>? = null
+    var recentList: List<String> = emptyList()
+
     /** Blurred system wallpaper, kept across activity re-creations; [systemId] tells when it is outdated. */
     private var system: Backdrop? = null
     private var systemId = Int.MIN_VALUE

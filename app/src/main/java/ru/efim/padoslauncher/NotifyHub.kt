@@ -13,11 +13,13 @@ import android.service.notification.StatusBarNotification
 /**
  * What [NotifyListener] sees, reduced to badge counts and the rows of the notification centre.
  * Only strings and the content intent are kept: a StatusBarNotification may carry large bitmaps
- * (big pictures, avatars), so it is never stored. Observers are told on the main thread, debounced.
+ * (big pictures, avatars), so it is never stored. Observers are told on the main thread, debounced, and only
+ * when the list or the access really changed: a filtered notification (a VPN counter ticks every 1.5 s) or an
+ * identical repost reaches nobody.
  */
 class NotifyHub(private val context: Context) {
 
-    class Item(
+    data class Item(
         val key: String,
         val pkg: String,
         val title: String?,
@@ -79,10 +81,12 @@ class NotifyHub(private val context: Context) {
     }
 
     internal fun attach(s: NotifyListener, active: Array<StatusBarNotification>) {
+        val connectedNow = service == null
         service = s
+        val before = byKey.toMap()
         byKey.clear()
-        active.sortedBy { it.postTime }.forEach(::put)
-        publish()
+        active.sortedBy { it.postTime }.forEach { sbn -> toItem(sbn)?.let { byKey[it.key] = it } }
+        if (connectedNow || before != byKey) publish()
     }
 
     internal fun detach(s: NotifyListener) {
@@ -92,9 +96,12 @@ class NotifyHub(private val context: Context) {
         publish()
     }
 
+    /** A card whose update turned it into an ongoing one leaves the list. */
     internal fun posted(sbn: StatusBarNotification) {
+        val item = toItem(sbn)
+        if (byKey[sbn.key] == item) return
         byKey.remove(sbn.key)
-        put(sbn)
+        if (item != null) byKey[item.key] = item
         publish()
     }
 
@@ -106,15 +113,16 @@ class NotifyHub(private val context: Context) {
         onFilterChanged?.invoke()
     }
 
-    private fun put(sbn: StatusBarNotification) {
-        if (!wanted(sbn)) return
+    /** null when the notification doesn't belong in badges and the centre. */
+    private fun toItem(sbn: StatusBarNotification): Item? {
+        if (!wanted(sbn)) return null
         val n = sbn.notification
         val e = n.extras
         val secret = n.visibility == Notification.VISIBILITY_SECRET
         val text = e.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: e.getCharSequence(Notification.EXTRA_TEXT)
             ?: e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.takeLast(2)?.joinToString("\n")
-        byKey[sbn.key] = Item(
+        return Item(
             key = sbn.key,
             pkg = sbn.packageName,
             title = if (secret) null else e.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.take(TEXT_MAX),

@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One notification card (or the top of a collapsed stack); the glass background is set in code. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- One notification card (or the top of a collapsed stack); the glass background and the bottom gap are set in code. -->
+<ru.efim.padoslauncher.NotifyCardView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:paddingBottom="10dp">
+    android:layout_height="wrap_content">
 
-    <LinearLayout
+    <ru.efim.padoslauncher.TapCard
         android:id="@+id/nc_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -80,5 +79,5 @@
             android:textColor="@color/chip_dim"
             android:textSize="13sp"
             android:visibility="gone" />
-    </LinearLayout>
-</FrameLayout>
+    </ru.efim.padoslauncher.TapCard>
+</ru.efim.padoslauncher.NotifyCardView>

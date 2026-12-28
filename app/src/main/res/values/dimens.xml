@@ -46,6 +46,8 @@
     <dimen name="swipe_min">30dp</dimen>
 
     <dimen name="nc_width">620dp</dimen>
+    <!-- Landscape: least gap between the date on the left and the cards -->
+    <dimen name="nc_date_gap">20dp</dimen>
     <dimen name="nc_top">148dp</dimen>
     <dimen name="nc_clock">56sp</dimen>
     <dimen name="notif_pill_top">3dp</dimen>

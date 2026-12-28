@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Notification centre: full-screen glass, time on the left, a column of notification cards. Inflated per open. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ru.efim.padoslauncher.GlassFrame xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clickable="true"
@@ -126,4 +126,4 @@
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
-</FrameLayout>
+</ru.efim.padoslauncher.GlassFrame>
