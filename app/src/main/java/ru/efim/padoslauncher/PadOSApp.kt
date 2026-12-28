@@ -24,6 +24,8 @@ class PadOSApp : Application() {
     }
     val weather by lazy { WeatherRepo(this) }
     val layoutPrefs by lazy { LayoutPrefs(this) }
+    val dateNotes by lazy { DateNotes(this) }
+    val tasks by lazy { Tasks(this) }
     val appRepo by lazy { AppRepository(this) }
     val recents by lazy { RecentApps(this, layoutPrefs) }
     val notify by lazy { NotifyHub(this) }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PadOS</string>
+    <string name="app_name">YalusiOS</string>
     <string name="all_apps">Все приложения</string>
     <string name="search_hint">Поиск приложений</string>
     <string name="dot">·</string>
@@ -24,7 +24,7 @@
     <string name="cc_next">Следующий трек</string>
     <string name="cc_brightness">Яркость</string>
     <string name="cc_volume">Громкость</string>
-    <string name="cc_need_write_settings">Разрешите PadOS изменять системные настройки</string>
+    <string name="cc_need_write_settings">Разрешите YalusiOS изменять системные настройки</string>
     <string name="cc_bt">Bluetooth</string>
     <string name="cc_bt_none">Нет адаптера</string>
     <string name="cc_turning_on">Включается…</string>
@@ -38,7 +38,7 @@
     <string name="nc_title">Уведомления</string>
     <string name="nc_clear">Очистить</string>
     <string name="nc_empty">Нет новых уведомлений</string>
-    <string name="nc_no_access">PadOS не видит уведомления:\nнужен доступ к уведомлениям</string>
+    <string name="nc_no_access">YalusiOS не видит уведомления:\nнужен доступ к уведомлениям</string>
     <string name="nc_allow">Открыть настройки доступа</string>
     <string name="nc_now">сейчас</string>
     <string name="nc_more">Ещё %1$d</string>
@@ -69,7 +69,7 @@
     <string name="folder_default">Папка</string>
     <string name="folder_add">Добавить</string>
 
-    <string name="settings_title">Настройки PadOS</string>
+    <string name="settings_title">Настройки YalusiOS</string>
     <string name="settings_home">Главный экран</string>
     <string name="settings_labels">Подписи под иконками</string>
     <string name="settings_badges">Бейджи уведомлений</string>
@@ -85,7 +85,7 @@
     <string name="settings_reset_message">Главный экран и док вернутся к исходному виду, папки будут удалены. Сами приложения останутся.</string>
     <string name="settings_reset_ok">Сбросить</string>
     <string name="settings_cancel">Отмена</string>
-    <string name="settings_version">PadOS %1$s</string>
+    <string name="settings_version">YalusiOS %1$s</string>
 
     <string name="settings_recents">Недавние в доке</string>
     <string name="settings_look">Оформление</string>
@@ -138,4 +138,11 @@
     <string name="weather_today_range">Сегодня %1$s … %2$s</string>
     <string name="weather_updated">Open-Meteo · обновлено в %1$s</string>
     <string name="weather_stale">Нет сети · данные от %1$s</string>
+    <string name="tab_tasks">Дела</string>
+    <string name="tasks_title">Дело</string>
+    <string name="tasks_new">Новое дело</string>
+    <string name="tasks_clear_done">Очистить выполненные</string>
+    <string name="tasks_add">Добавить дело</string>
+    <string name="note_clear">Очистить</string>
+    <string name="task_delete">Удалить</string>
 </resources>

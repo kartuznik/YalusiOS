@@ -19,6 +19,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -31,6 +32,7 @@ import android.os.Looper
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.text.InputFilter
+import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -57,6 +59,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -109,6 +112,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var noteText: TextView
     private lateinit var noteEditor: View
     private lateinit var noteInput: EditText
+    private lateinit var noteEditorTitle: TextView
+    private lateinit var noteClear: TextView
+    private lateinit var tabTasks: TextView
+    private lateinit var taskPanel: View
+    private lateinit var taskList: LinearLayout
+    private lateinit var taskClear: TextView
+    /** What the shared note editor writes to on close. */
+    private var editTarget: EditTarget? = null
+    private var taskItems: MutableList<TaskItem> = mutableListOf()
     private var pillAnimator: ValueAnimator? = null
     private var accentAnim: ValueAnimator? = null
 
@@ -253,14 +265,21 @@ class MainActivity : AppCompatActivity() {
         monthView = findViewById(R.id.month_view)
         tabCalendar = findViewById(R.id.tab_calendar)
         tabNote = findViewById(R.id.tab_note)
+        tabTasks = findViewById(R.id.tab_tasks)
         segPill = findViewById(R.id.seg_pill)
         noteText = findViewById(R.id.note_text)
         noteEditor = findViewById(R.id.note_editor)
         noteInput = findViewById(R.id.note_input)
+        noteEditorTitle = findViewById(R.id.note_editor_title)
+        noteClear = findViewById(R.id.note_clear)
+        taskPanel = findViewById(R.id.task_panel)
+        taskList = findViewById(R.id.task_list)
+        taskClear = findViewById(R.id.task_clear)
+        Accent.links(taskClear)
+        taskItems = app.tasks.load()
 
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         monthView.rowFactor = if (landscape) 0.85f else 0.70f
-        noteInput.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(LayoutPrefs.NOTE_MAX))
 
         Accent.fill(findViewById(R.id.note_done))
         Accent.input(noteInput)
@@ -283,11 +302,23 @@ class MainActivity : AppCompatActivity() {
         notifPill.setOnClickListener { openNotifications() }
         PressSpring.attach(notifPill, notifPill, PressSpring.TILE)
 
-        monthView.setOnClickListener {
-            if (!editMode && app.layoutPrefs.cardMode == LayoutPrefs.MODE_CALENDAR) openCalendar()
+        monthView.onDayClick = { y, m, d -> if (!editMode) openDayEditor(y, m, d) }
+        monthView.onTitleLongPress = {
+            if (!editMode) {
+                Haptics.longPress(this)
+                openCalendar()
+            }
         }
+        monthView.hasNote = { app.dateNotes.has(it) }
         tabCalendar.setOnClickListener { setCardMode(LayoutPrefs.MODE_CALENDAR) }
         tabNote.setOnClickListener { setCardMode(LayoutPrefs.MODE_NOTE) }
+        tabTasks.setOnClickListener { setCardMode(LayoutPrefs.MODE_TASKS) }
+        findViewById<View>(R.id.task_add).setOnClickListener { if (!editMode) openTaskEditor(null) }
+        taskClear.setOnClickListener { clearDoneTasks() }
+        noteClear.setOnClickListener {
+            noteInput.setText("")
+            closeNoteEditor()
+        }
         findViewById<View>(R.id.cc_entry).setOnClickListener { openControlCenter() }
         findViewById<View>(R.id.info_card).setOnClickListener {
             if (app.layoutPrefs.cardMode == LayoutPrefs.MODE_NOTE) openNoteEditor()
@@ -407,6 +438,7 @@ class MainActivity : AppCompatActivity() {
         setupWindow()
         updateDate()
         updateTimeOfDay()
+        monthView.resetToCurrent()
         monthView.invalidate()
         refreshWeather(force = false)
         updateRecents()
@@ -1528,12 +1560,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyCardMode(mode: String, animate: Boolean) {
         val isNote = mode == LayoutPrefs.MODE_NOTE
-        monthView.visibility = if (isNote) View.GONE else View.VISIBLE
+        val isTasks = mode == LayoutPrefs.MODE_TASKS
+        val isCalendar = !isNote && !isTasks
+        monthView.visibility = if (isCalendar) View.VISIBLE else View.GONE
         noteText.visibility = if (isNote) View.VISIBLE else View.GONE
-        tabCalendar.setTextColor(getColor(if (isNote) R.color.chip_dim else R.color.white))
+        taskPanel.visibility = if (isTasks) View.VISIBLE else View.GONE
+        tabCalendar.setTextColor(getColor(if (isCalendar) R.color.white else R.color.chip_dim))
         tabNote.setTextColor(getColor(if (isNote) R.color.white else R.color.chip_dim))
-        movePill(if (isNote) tabNote else tabCalendar, animate)
-        if (isNote) noteText.text = app.layoutPrefs.note else monthView.invalidate()
+        tabTasks.setTextColor(getColor(if (isTasks) R.color.white else R.color.chip_dim))
+        movePill(
+            when {
+                isNote -> tabNote
+                isTasks -> tabTasks
+                else -> tabCalendar
+            },
+            animate,
+        )
+        when {
+            isNote -> noteText.text = app.layoutPrefs.note
+            isTasks -> renderTasks()
+            else -> monthView.invalidate()
+        }
     }
 
     /**
@@ -1571,9 +1618,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openNoteEditor() {
-        noteInput.setText(app.layoutPrefs.note)
+    private fun openNoteEditor() = openEditor(
+        EditTarget.Note, getString(R.string.note_editor_title), app.layoutPrefs.note,
+        LayoutPrefs.NOTE_MAX, multiline = true, clearLabel = null,
+    )
+
+    private fun openDayEditor(year: Int, month: Int, day: Int) {
+        val key = DateNotes.key(year, month, day)
+        openEditor(
+            EditTarget.Day(key), dayTitle(year, month, day), app.dateNotes.get(key),
+            DateNotes.MAX, multiline = true,
+            clearLabel = if (app.dateNotes.has(key)) getString(R.string.note_clear) else null,
+        )
+    }
+
+    private fun openTaskEditor(id: Long?) {
+        val item = id?.let { wanted -> taskItems.firstOrNull { it.id == wanted } }
+        openEditor(
+            EditTarget.Task(item?.id),
+            getString(if (item != null) R.string.tasks_title else R.string.tasks_new),
+            item?.text.orEmpty(), Tasks.TEXT_MAX, multiline = false,
+            clearLabel = if (item != null) getString(R.string.task_delete) else null,
+        )
+    }
+
+    /** The one glass editor for notes, day notes and tasks; [clearLabel] shows the left button when set. */
+    private fun openEditor(
+        target: EditTarget,
+        title: String,
+        text: String,
+        maxLength: Int,
+        multiline: Boolean,
+        clearLabel: String?,
+    ) {
+        editTarget = target
+        noteEditorTitle.text = title
+        noteInput.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(maxLength))
+        noteInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+            (if (multiline) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+        noteInput.minLines = if (multiline) 4 else 1
+        noteInput.maxLines = if (multiline) 6 else 1
+        noteInput.setText(text)
         noteInput.setSelection(noteInput.text.length)
+        noteClear.text = clearLabel.orEmpty()
+        noteClear.visibility = if (clearLabel != null) View.VISIBLE else View.GONE
         noteEditor.alpha = 0f
         noteEditor.visibility = View.VISIBLE
         noteEditor.animate().alpha(1f).setDuration(150).start()
@@ -1581,13 +1669,124 @@ class MainActivity : AppCompatActivity() {
         showKeyboard(noteInput)
     }
 
+    /** Saves what the editor holds into its target: an empty text removes a day note or a task. */
     private fun closeNoteEditor() {
         if (!noteEditorOpen) return
-        app.layoutPrefs.note = noteInput.text.toString().trim()
+        val text = noteInput.text.toString().trim()
+        when (val target = editTarget) {
+            EditTarget.Note -> app.layoutPrefs.note = text
+            is EditTarget.Day -> {
+                app.dateNotes.set(target.key, text)
+                monthView.invalidate()
+            }
+            is EditTarget.Task -> commitTask(target.id, text)
+            null -> Unit
+        }
+        editTarget = null
         hideKeyboard(noteInput)
         noteEditor.visibility = View.GONE
-        if (app.layoutPrefs.cardMode == LayoutPrefs.MODE_NOTE) noteText.text = app.layoutPrefs.note
+        when (app.layoutPrefs.cardMode) {
+            LayoutPrefs.MODE_NOTE -> noteText.text = app.layoutPrefs.note
+            LayoutPrefs.MODE_TASKS -> renderTasks()
+            else -> Unit
+        }
     }
+
+    private fun dayTitle(year: Int, month: Int, day: Int): String {
+        val pattern = if (year == Calendar.getInstance(ru).get(Calendar.YEAR)) "d MMMM" else "d MMMM yyyy"
+        val date = Calendar.getInstance(ru).apply {
+            clear()
+            set(year, month - 1, day)
+        }
+        return SimpleDateFormat(pattern, ru).format(date.time)
+    }
+
+    // ---------- «Дела» checklist ----------
+
+    private fun commitTask(id: Long?, text: String) {
+        if (id == null) {
+            if (text.isEmpty() || taskItems.size >= Tasks.MAX_ITEMS) return
+            taskItems.add(TaskItem(System.currentTimeMillis(), text, false))
+        } else {
+            val idx = taskItems.indexOfFirst { it.id == id }
+            if (idx < 0) return
+            if (text.isEmpty()) taskItems.removeAt(idx) else taskItems[idx] = taskItems[idx].copy(text = text)
+        }
+        app.tasks.save(taskItems)
+    }
+
+    private fun toggleTask(id: Long) {
+        val idx = taskItems.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        taskItems[idx] = taskItems[idx].copy(done = !taskItems[idx].done)
+        app.tasks.save(taskItems)
+        Haptics.tick(this)
+        renderTasks()
+    }
+
+    private fun clearDoneTasks() {
+        if (taskItems.none { it.done }) return
+        taskItems.removeAll { it.done }
+        app.tasks.save(taskItems)
+        renderTasks()
+    }
+
+    private fun renderTasks() {
+        taskList.removeAllViews()
+        taskItems.forEachIndexed { i, item ->
+            if (i > 0) {
+                taskList.addView(
+                    View(this).apply { setBackgroundColor(getColor(R.color.divider_soft)) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpPx(1f)).apply { marginStart = dpPx(40f) },
+                )
+            }
+            taskList.addView(taskRow(item))
+        }
+        taskClear.visibility = if (taskItems.any { it.done }) View.VISIBLE else View.GONE
+    }
+
+    /** One checklist line: a 40 dp touch box with the circle, then the text (tap edits it). */
+    private fun taskRow(item: TaskItem): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val box = FrameLayout(this).apply { setOnClickListener { toggleTask(item.id) } }
+        val circle = View(this).apply {
+            background = if (item.done) {
+                Accent.oval()
+            } else {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setStroke(dpPx(1.7f), 0x8CFFFFFF.toInt())
+                }
+            }
+        }
+        box.addView(circle, FrameLayout.LayoutParams(dpPx(22f), dpPx(22f), Gravity.CENTER))
+        if (item.done) {
+            box.addView(
+                ImageView(this).apply { setImageResource(R.drawable.ic_check_mark) },
+                FrameLayout.LayoutParams(dpPx(22f), dpPx(22f), Gravity.CENTER),
+            )
+        }
+        row.addView(box, LinearLayout.LayoutParams(dpPx(40f), dpPx(40f)))
+
+        val text = TextView(this).apply {
+            this.text = item.text
+            typeface = resources.getFont(R.font.inter_regular)
+            textSize = 16f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(if (item.done) 0x73FFFFFF else getColor(R.color.white))
+            if (item.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            setPadding(dpPx(6f), dpPx(8f), 0, dpPx(8f))
+            setOnClickListener { if (!editMode) openTaskEditor(item.id) }
+        }
+        row.addView(text, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        return row
+    }
+
+    private fun dpPx(v: Float): Int = (v * resources.displayMetrics.density).toInt()
 
     // ---------- overlays: shared slide + fade ----------
 
@@ -2047,4 +2246,11 @@ class MainActivity : AppCompatActivity() {
             View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_IMMERSIVE
     }
+}
+
+/** What the shared note editor is writing to. */
+private sealed class EditTarget {
+    object Note : EditTarget()
+    data class Day(val key: String) : EditTarget()
+    data class Task(val id: Long?) : EditTarget()
 }

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PadOSLauncher"
+rootProject.name = "YalusiOS"
 include(":app")

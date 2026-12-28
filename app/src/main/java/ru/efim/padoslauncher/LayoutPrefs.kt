@@ -24,7 +24,7 @@ class LayoutPrefs(context: Context) {
             ?: read(KEY_FAV, DEFAULT_FAVORITES).map { HomeItem.App(it) }
         set(value) = prefs.edit().putString(KEY_HOME, encodeHome(value)).apply()
 
-    /** Which view the info card shows: [MODE_CALENDAR] or [MODE_NOTE]. */
+    /** Which view the info card shows: [MODE_CALENDAR], [MODE_NOTE] or [MODE_TASKS]. */
     var cardMode: String
         get() = prefs.getString(KEY_CARD_MODE, MODE_CALENDAR) ?: MODE_CALENDAR
         set(value) = prefs.edit().putString(KEY_CARD_MODE, value).apply()
@@ -135,6 +135,7 @@ class LayoutPrefs(context: Context) {
         const val NOTE_MAX = 300
         const val MODE_CALENDAR = "calendar"
         const val MODE_NOTE = "note"
+        const val MODE_TASKS = "tasks"
         private const val KEY_DOCK = "dock"
         private const val KEY_FAV = "favorites"
         private const val KEY_HOME = "home_v2"
