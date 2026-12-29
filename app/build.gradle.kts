@@ -18,7 +18,7 @@ android {
         applicationId = "ru.efim.padoslauncher"
         minSdk = 27
         targetSdk = 34
-        versionCode = 22
+        versionCode = 30
         versionName = "1.7.2"
         resourceConfigurations += listOf("ru")
     }
@@ -54,5 +54,4 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
 }

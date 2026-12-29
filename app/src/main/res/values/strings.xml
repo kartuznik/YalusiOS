@@ -57,6 +57,7 @@
     <string name="menu_home_remove">Убрать с экрана</string>
     <string name="menu_about">О приложении</string>
     <string name="menu_uninstall">Удалить приложение</string>
+    <string name="uninstall_failed">Не удалось удалить приложение</string>
 
     <string name="launch_failed">Не удалось открыть «%1$s»</string>
     <string name="menu_edit_home">Изменить главный экран</string>
@@ -88,7 +89,6 @@
     <string name="settings_cancel">Отмена</string>
     <string name="settings_version">YalusiOS %1$s</string>
     <string name="lock_section">Экран блокировки</string>
-    <string name="lock_toggle">Экран блокировки</string>
     <string name="lock_left">Левая кнопка</string>
     <string name="lock_right">Правая кнопка</string>
     <string name="lock_hide">Не показывать</string>

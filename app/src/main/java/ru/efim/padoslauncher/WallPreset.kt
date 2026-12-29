@@ -43,6 +43,7 @@ class WallPresetDrawable(private val preset: WallPreset) : Drawable() {
     override fun onBoundsChange(b: Rect) {
         val w = b.width().toFloat()
         val h = b.height().toFloat()
+        if (w <= 0f || h <= 0f) return
         val m = max(w, h)
         base.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), preset.top, preset.bottom, Shader.TileMode.CLAMP)
         glowA.shader = RadialGradient(

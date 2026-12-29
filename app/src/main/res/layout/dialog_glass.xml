@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- PadOS confirmation dialog: title, message, «Отмена» | action. Panel glass is set in code. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/dialog_panel"
     android:layout_width="@dimen/dialog_width"
     android:layout_height="wrap_content"
     android:orientation="vertical">

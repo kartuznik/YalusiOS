@@ -64,26 +64,32 @@ class PadOSApp : Application() {
     }
 
     /** Sets [Backdrop.current] for the chosen wallpaper and the current screen size. */
-    fun loadBackdrop() {
+    fun loadBackdrop(done: (() -> Unit)? = null) {
         val preset = WallPreset.byId(layoutPrefs.wallpaper)
         if (preset != null) {
             system = null
             systemId = Int.MIN_VALUE
             publish(Backdrop.forPreset(preset))
+            done?.invoke()
             return
         }
         val id = wallpaperId()
         system?.takeIf { id == systemId && id != Int.MIN_VALUE }?.let {
             if (Backdrop.current !== it) publish(it)
+            done?.invoke()
             return
         }
         io.execute {
             val b = Backdrop.loadSystem(this)
             main.post {
-                if (WallPreset.byId(layoutPrefs.wallpaper) != null) return@post
+                if (WallPreset.byId(layoutPrefs.wallpaper) != null) {
+                    done?.invoke()
+                    return@post
+                }
                 system = b
                 systemId = if (b != null) id else Int.MIN_VALUE
                 publish(b)
+                done?.invoke()
             }
         }
     }

@@ -88,6 +88,8 @@ class HomeAdapter(
     }
 
     private var recycler: RecyclerView? = null
+    /** Покачивание режима правки. Снимается, пока главный экран не на переднем плане. */
+    private var wiggling = true
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         recycler = recyclerView
@@ -371,7 +373,25 @@ class HomeAdapter(
     private fun bindEdit(h: Holder, position: Int) {
         h.badge.visibility = if (editMode) View.VISIBLE else View.GONE
         bindBadge(h)
-        if (editMode) startWiggle(h, position) else stopWiggle(h)
+        if (editMode && wiggling) startWiggle(h, position) else stopWiggle(h)
+    }
+
+    fun pauseWiggle() {
+        wiggling = false
+        val rv = recycler ?: return
+        for (i in 0 until rv.childCount) {
+            (rv.getChildViewHolder(rv.getChildAt(i)) as? Holder)?.let(::stopWiggle)
+        }
+    }
+
+    fun resumeWiggle() {
+        wiggling = true
+        if (!editMode) return
+        val rv = recycler ?: return
+        for (i in 0 until rv.childCount) {
+            val h = rv.getChildViewHolder(rv.getChildAt(i)) as? Holder ?: continue
+            startWiggle(h, h.bindingAdapterPosition.coerceAtLeast(0))
+        }
     }
 
     override fun onViewRecycled(h: Holder) {

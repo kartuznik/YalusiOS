@@ -93,6 +93,9 @@ class GlassDrawable private constructor(
         invalidateSelf()
     }
 
+    /** Отпускает слушатель фона. Нужен, когда drawable снимают с view или заменяют другим. */
+    fun detach() = backdrop.detach()
+
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 

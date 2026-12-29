@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Control Center overlay: tap outside the panel closes it. Panel background is set in code. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/cc_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#4D000000"

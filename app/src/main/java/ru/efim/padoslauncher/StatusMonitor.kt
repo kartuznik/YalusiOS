@@ -75,6 +75,7 @@ class StatusMonitor(private val context: Context, private val onChange: (Set<Sta
     private val vpnCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             main.post {
+                if (!running) return@post
                 vpnNetworks.add(network)
                 vpn = vpnNetworks.isNotEmpty()
                 publish()
@@ -83,6 +84,7 @@ class StatusMonitor(private val context: Context, private val onChange: (Set<Sta
 
         override fun onLost(network: Network) {
             main.post {
+                if (!running) return@post
                 vpnNetworks.remove(network)
                 vpn = vpnNetworks.isNotEmpty()
                 publish()
@@ -232,6 +234,7 @@ class StatusMonitor(private val context: Context, private val onChange: (Set<Sta
     }
 
     private fun publish() {
+        if (!running) return
         val now = buildSet {
             if (simError) add(StatusIcon.SIM_ERROR)
             if (airplane) add(StatusIcon.AIRPLANE)

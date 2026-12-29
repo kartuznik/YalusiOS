@@ -6,16 +6,20 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.graphics.Point
 import android.graphics.drawable.GradientDrawable
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextClock
 import android.widget.TextView
@@ -46,10 +50,18 @@ class LockActivity : AppCompatActivity() {
     private var downY = 0f
     private var downX = 0f
     private var dragging = false
+    /** Палец лёг на список, который можно прокрутить: жест листает список, а не разблокирует. */
+    private var listGesture = false
+    private var passingCancel = false
     private var charging = false
     private var batteryPct = 0
     private var chargePending = false
     private var chargeShowing = false
+    /** Живые подписки и список уведомлений включены только при горящем экране. */
+    private var live = false
+    private var centerOpen = false
+    private var holdFire: Runnable? = null
+    private var holdButton: View? = null
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
 
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -60,12 +72,18 @@ class LockActivity : AppCompatActivity() {
     }
     private val hideBars = Runnable { if (!isFinishing) applyImmersive() }
     private val endCharge = Runnable { hideCharge() }
+    private val dateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = bindDate()
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
-        setTurnScreenOn(true)
+        // Старт при погашенном экране не должен его включать. Зарядка будит экран отдельно.
+        setTurnScreenOn(false)
+        holdOrientation()
+        prepareGlass()
         setupWindow()
         setContentView(R.layout.activity_lock)
         shift = findViewById(R.id.lock_shift)
@@ -81,8 +99,7 @@ class LockActivity : AppCompatActivity() {
         val clock = findViewById<TextClock>(R.id.lock_clock)
         ClockStyle.apply(clock, app.layoutPrefs.clockStyle)
 
-        findViewById<TextView>(R.id.lock_date).text =
-            SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date()).replaceFirstChar { it.titlecase(Locale("ru")) }
+        bindDate()
 
         val density = resources.displayMetrics.density
         findViewById<ImageView>(R.id.status_battery).setImageDrawable(BatteryGlyph(this, density, showPercentInside = true))
@@ -102,10 +119,7 @@ class LockActivity : AppCompatActivity() {
         center = NotificationCenter(
             this, notes, app.notify, app.icons, { pkg -> app.appList?.firstOrNull { it.pkg == pkg } },
             ::openItem, {}, {}, {},
-        ).also {
-            it.embedded = true
-            it.open()
-        }
+        ).also { it.embedded = true }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = Unit
@@ -113,15 +127,18 @@ class LockActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) takeCharge(intent)
         else intent.removeExtra(LockController.EXTRA_CHARGE)
-        LockController.noteShown(this)
+        LockController.markLock(true)
+        LockController.onScreenOn = { enterLive() }
+        LockController.onDismiss = { if (!isFinishing) finish() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        holdOrientation()
         setupWindow()
         takeCharge(intent)
-        if (chargePending) showCharge()
+        if (chargePending && screenOn()) showCharge()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -132,7 +149,10 @@ class LockActivity : AppCompatActivity() {
     /** «Домой» and «Обзор» must not leave the system lock on screen. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (LockController.shouldShow(this)) LockController.show(this, charge = false)
+        if (screenOn() && LockController.shouldShow(this)) {
+            LockController.markCovered()
+            LockController.show(this, charge = false)
+        }
     }
 
     /** The charging battery is shown once. A later recreate, including a turn of the screen, must not replay it. */
@@ -146,46 +166,107 @@ class LockActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         setupWindow()
-        statusMonitor?.start()
-        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::bindBattery)
-        registerReceiver(wifiReceiver, IntentFilter(WifiManager.RSSI_CHANGED_ACTION))
-        bindWifi()
-        bindWeather()
-        startPlayer()
-        bindButtons()
-        Torch.watch(this) { paintTorch() }
-        if (chargePending) showCharge()
-        if (!LockController.shouldShow(this)) finish()
+        if (!LockController.shouldShow(this)) {
+            finish()
+            return
+        }
+        LockController.markLockFront(true)
+        if (screenOn()) enterLive() else leaveLive()
     }
 
     override fun onPause() {
-        statusMonitor?.stop()
-        Torch.unwatch()
-        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
-        try { unregisterReceiver(wifiReceiver) } catch (_: Exception) {}
-        playing?.stop()
+        LockController.markLockFront(false)
+        cancelHold()
+        leaveLive()
         super.onPause()
     }
 
     override fun onDestroy() {
+        LockController.markLock(false)
+        if (LockController.onScreenOn != null) LockController.onScreenOn = null
+        if (LockController.onDismiss != null) LockController.onDismiss = null
+        leaveLive()
         main.removeCallbacksAndMessages(null)
         center?.release()
         center = null
-        playing?.stop()
-        playing = null
+        centerOpen = false
         statusMonitor?.stop()
         statusMonitor = null
         super.onDestroy()
     }
 
+    private fun screenOn() = getSystemService(PowerManager::class.java)?.isInteractive == true
+
+    /** Пока экран погашен, блокировка уже создана, но часы, погоду и уведомления не обновляет. */
+    private fun enterLive() {
+        if (isFinishing || !screenOn() || !LockController.shouldShow(this)) return
+        if (!live) {
+            live = true
+            statusMonitor?.start()
+            registerReceiver(dateReceiver, IntentFilter().apply {
+                addAction(Intent.ACTION_DATE_CHANGED)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            })
+            registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::bindBattery)
+            registerReceiver(wifiReceiver, IntentFilter(WifiManager.RSSI_CHANGED_ACTION))
+            startPlayer()
+            Torch.watch(this) { paintTorch() }
+            if (!centerOpen) {
+                centerOpen = true
+                center?.open()
+            } else {
+                center?.resumeEmbedded()
+            }
+        }
+        bindDate()
+        bindWifi()
+        bindWeather()
+        bindButtons()
+        if (chargePending) showCharge()
+        // Первый кадр после включения остаётся в той ориентации, в которой экран погас.
+        main.postDelayed({ if (!isFinishing && screenOn()) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }, 400)
+    }
+
+    private fun cancelHold() {
+        holdFire?.let { main.removeCallbacks(it) }
+        holdFire = null
+        holdButton?.animate()?.cancel()
+        holdButton?.scaleX = 1f
+        holdButton?.scaleY = 1f
+        holdButton = null
+    }
+
+    private fun leaveLive() {
+        cancelHold()
+        if (!live) return
+        live = false
+        statusMonitor?.stop()
+        Torch.unwatch()
+        try { unregisterReceiver(dateReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(wifiReceiver) } catch (_: Exception) {}
+        playing?.stop()
+        playing = null
+        if (centerOpen) center?.holdEmbedded()
+    }
+
+    private fun holdOrientation() {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (passingCancel) return super.dispatchTouchEvent(ev)
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) LockController.onTouch()
         if (dragging) {
             onShiftTouch(ev)
             return true
         }
         val handled = super.dispatchTouchEvent(ev)
-        if (ev.actionMasked == MotionEvent.ACTION_MOVE || ev.actionMasked == MotionEvent.ACTION_UP) {
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE ||
+            ev.actionMasked == MotionEvent.ACTION_UP ||
+            ev.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
             if (onShiftTouch(ev)) return true
         } else if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             onShiftTouch(ev)
@@ -199,11 +280,16 @@ class LockActivity : AppCompatActivity() {
                 downY = e.rawY
                 downX = e.rawX
                 dragging = false
+                listGesture = touchOnScrollableList(e)
             }
             MotionEvent.ACTION_MOVE -> {
                 val dy = e.rawY - downY
                 val dx = e.rawX - downX
-                if (!dragging && dy < -touchSlop && abs(dy) > abs(dx) && !notesBusy()) dragging = true
+                if (!dragging && !listGesture && dy < -touchSlop && abs(dy) > abs(dx)) {
+                    // Дочерние view не должны успеть нажать или удержать кнопку.
+                    cancelChildren(e)
+                    dragging = true
+                }
                 if (dragging) {
                     shift.translationY = dy.coerceAtMost(0f)
                     return true
@@ -222,9 +308,22 @@ class LockActivity : AppCompatActivity() {
         return dragging
     }
 
-    private fun notesBusy(): Boolean {
+    private fun touchOnScrollableList(e: MotionEvent): Boolean {
         val list = findViewById<MaxHeightRecyclerView>(R.id.nc_list)
-        return list.canScrollVertically(-1) || list.canScrollVertically(1)
+        if (!list.canScrollVertically(-1) && !list.canScrollVertically(1)) return false
+        val loc = IntArray(2)
+        list.getLocationOnScreen(loc)
+        return e.rawX >= loc[0] && e.rawX < loc[0] + list.width &&
+            e.rawY >= loc[1] && e.rawY < loc[1] + list.height
+    }
+
+    private fun cancelChildren(e: MotionEvent) {
+        val cancel = MotionEvent.obtain(e)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        passingCancel = true
+        super.dispatchTouchEvent(cancel)
+        passingCancel = false
+        cancel.recycle()
     }
 
     private fun unlock() {
@@ -247,8 +346,8 @@ class LockActivity : AppCompatActivity() {
     }
 
     /**
-     * The system lock stays on even after the swipe setting is off. Leaving our screen
-     * without dismissing it puts that lock back on top of the previous app.
+     * Запасной путь: если системная блокировка снова включена, уход с нашего экрана
+     * без её снятия вернёт её поверх прежнего приложения.
      */
     private fun leaveLock(then: () -> Unit) {
         val kg = getSystemService(KeyguardManager::class.java)
@@ -270,6 +369,7 @@ class LockActivity : AppCompatActivity() {
     }
 
     private fun bindButton(view: ImageView, choice: String) {
+        cancelHold()
         val show = when (choice) {
             LockController.BTN_NONE -> false
             LockController.BTN_TORCH -> Torch.available(this)
@@ -282,6 +382,7 @@ class LockActivity : AppCompatActivity() {
         if (!show) {
             view.visibility = View.GONE
             view.setOnTouchListener(null)
+            clearGlass(view)
             return
         }
         view.visibility = View.VISIBLE
@@ -289,35 +390,52 @@ class LockActivity : AppCompatActivity() {
         when (choice) {
             LockController.BTN_TORCH -> paintTorchButton(view)
             LockController.BTN_NOTE -> {
-                view.background = GlassDrawable.light(this, 32f)
+                ensureGlass(view)
                 view.setImageResource(R.drawable.ic_lock_note)
             }
             else -> {
-                view.background = GlassDrawable.light(this, 32f)
-                val info = app.appList?.firstOrNull { it.pkg == choice }
-                    ?: app.appRepo.load().firstOrNull { it.pkg == choice }
+                ensureGlass(view)
+                val info = app.appList?.firstOrNull { it.pkg == choice } ?: installedApp(choice)
                 if (info != null) app.icons.load(info, view) else view.visibility = View.GONE
             }
         }
         val fire = Runnable {
+            holdFire = null
             Haptics.longPress(this)
             runChoice(choice)
         }
         view.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    cancelHold()
+                    holdFire = fire
+                    holdButton = v
                     v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
                     main.postDelayed(fire, 480)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    main.removeCallbacks(fire)
+                    holdFire?.let { main.removeCallbacks(it) }
+                    holdFire = null
+                    holdButton = null
                     v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
                     true
                 }
                 else -> true
             }
         }
+    }
+
+    /** Одно установленное приложение без полной загрузки списка. */
+    private fun installedApp(pkg: String): AppInfo? {
+        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return null
+        val component = launch.component ?: return null
+        val label = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) {
+            pkg
+        }
+        return AppInfo(pkg, component, label)
     }
 
     private fun paintTorch() {
@@ -328,6 +446,7 @@ class LockActivity : AppCompatActivity() {
     private fun paintTorchButton(view: ImageView) {
         if (Torch.on) {
             val density = resources.displayMetrics.density
+            clearGlass(view)
             view.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xF2F5F5F7.toInt())
@@ -335,9 +454,21 @@ class LockActivity : AppCompatActivity() {
             }
             view.setImageResource(R.drawable.ic_flashlight_on)
         } else {
-            view.background = GlassDrawable.light(this, 32f)
+            ensureGlass(view)
             view.setImageResource(R.drawable.ic_flashlight)
         }
+    }
+
+    /** Одно стекло на кнопку: повторная привязка не вешает новый слушатель фона. */
+    private fun ensureGlass(view: ImageView) {
+        if (view.background is GlassDrawable) return
+        clearGlass(view)
+        view.background = GlassDrawable.light(this, 32f)
+    }
+
+    private fun clearGlass(view: ImageView) {
+        (view.background as? GlassDrawable)?.detach()
+        view.background = null
     }
 
     private fun runChoice(choice: String) {
@@ -350,9 +481,11 @@ class LockActivity : AppCompatActivity() {
                 LockController.unlocked()
                 leaveLock {
                     startActivity(
-                        Intent(this, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            .putExtra(LockController.EXTRA_NOTE, true),
+                        Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_HOME)
+                            .setPackage(packageName)
+                            .putExtra(LockController.EXTRA_NOTE, true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                     finish()
                 }
@@ -415,6 +548,43 @@ class LockActivity : AppCompatActivity() {
     private fun bindWeather() {
         app.weather.cached()?.let { bindMeta(it) }
         app.weather.refresh(false) { if (!isDestroyed && it != null) bindMeta(it) }
+    }
+
+    private fun bindDate() {
+        findViewById<TextView>(R.id.lock_date).text =
+            SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date()).replaceFirstChar { it.titlecase(Locale("ru")) }
+    }
+
+    /**
+     * Холодный старт может открыть блокировку раньше MainActivity: размер экрана, тон стекла и фон
+     * тогда ещё не готовы. Слушатель MainActivity не трогаем.
+     */
+    @Suppress("DEPRECATION")
+    private fun prepareGlass() {
+        val prefs = app.layoutPrefs
+        GlassDrawable.level = prefs.glassLevel
+        GlassDrawable.tone = DayTone.tone(prefs.warmTone)
+        val size = Point()
+        windowManager.defaultDisplay.getRealSize(size)
+        val turned = Backdrop.screenW != size.x || Backdrop.screenH != size.y
+        Backdrop.screenW = size.x
+        Backdrop.screenH = size.y
+        val preset = WallPreset.byId(prefs.wallpaper) != null
+        if (Backdrop.current == null || (preset && turned)) {
+            app.loadBackdrop {
+                if (!isDestroyed) invalidateGlass()
+            }
+        } else if (turned) {
+            invalidateGlass()
+        }
+    }
+
+    private fun invalidateGlass() {
+        fun walk(v: View) {
+            v.invalidate()
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(window.decorView)
     }
 
     private fun bindMeta(w: Weather? = app.weather.cached()) {

@@ -48,6 +48,7 @@ class IconCache(
     private val main = Handler(Looper.getMainLooper())
 
     /** «Тёмные иконки»: [STYLE_OFF], [STYLE_SOFT] or [STYLE_TINTED] (uses [tintColor]). Changing either clears the cache. */
+    @Volatile
     var style = STYLE_OFF
         set(value) {
             if (field != value) {
@@ -55,6 +56,7 @@ class IconCache(
                 clear()
             }
         }
+    @Volatile
     var tintColor = 0xFF0A84FF.toInt()
         set(value) {
             if (field != value) {
@@ -106,14 +108,25 @@ class IconCache(
     private fun fetch(app: AppInfo, key: String, onReady: (Bitmap) -> Unit) {
         cache.get(key)?.let { onReady(it); return }
         val gen = generation
+        val styleNow = style
+        val tintNow = tintColor
         executor.execute {
             val bmp = try {
-                render(context.packageManager.getActivityIcon(app.component))
+                render(context.packageManager.getActivityIcon(app.component), styleNow, tintNow)
             } catch (e: Exception) {
                 null
             }
-            if (bmp != null && gen == generation) cache.put(key, bmp)
-            if (bmp != null) main.post { onReady(bmp) }
+            main.post {
+                // Старое поколение на экран не попадает: если стиль сменился, догружается актуальная иконка.
+                if (gen != generation) {
+                    fetch(app, key, onReady)
+                    return@post
+                }
+                if (bmp != null) {
+                    cache.put(key, bmp)
+                    onReady(bmp)
+                }
+            }
         }
     }
 
@@ -131,7 +144,7 @@ class IconCache(
         cache.evictAll()
     }
 
-    private fun render(d: Drawable): Bitmap {
+    private fun render(d: Drawable, style: Int, tintColor: Int): Bitmap {
         val s = sizePx
         val raw = rasterize(d, s)
         val px = IntArray(s * s)
@@ -179,7 +192,7 @@ class IconCache(
             }
         }
         raw.recycle()
-        if (style != STYLE_OFF) restyle(tile)
+        if (style != STYLE_OFF) restyle(tile, style, tintColor)
 
         val pad = shadowPx.toFloat()
         val out = Bitmap.createBitmap(s + 2 * shadowPx, s + 2 * shadowPx, Bitmap.Config.ARGB_8888)
@@ -218,7 +231,7 @@ class IconCache(
      * Soft: light, low-saturation pixels (white plates of Яндекс, Документы, Play…) lose up to 26 % brightness,
      * colours keep theirs. Tinted: luminance mapped from a dark base to a light accent, like iOS tinted icons.
      */
-    private fun restyle(tile: Bitmap) {
+    private fun restyle(tile: Bitmap, style: Int, tintColor: Int) {
         val w = tile.width
         val h = tile.height
         val px = IntArray(w * h)

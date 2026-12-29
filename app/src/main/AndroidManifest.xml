@@ -57,8 +57,7 @@
             android:launchMode="singleInstance"
             android:showWhenLocked="true"
             android:taskAffinity="ru.efim.padoslauncher.lock"
-            android:theme="@style/Theme.PadOS"
-            android:turnScreenOn="true" />
+            android:theme="@style/Theme.PadOS" />
 
         <activity
             android:name=".MainActivity"
@@ -91,14 +90,6 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-
-        <receiver
-            android:name=".LockPowerReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-            </intent-filter>
-        </receiver>
 
         <receiver
             android:name=".LockAdminReceiver"

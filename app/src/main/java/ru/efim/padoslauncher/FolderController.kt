@@ -86,6 +86,7 @@ class FolderController(
         }
 
     private val gridAdapter = FolderAdapter()
+    private var wigglePaused = false
     private val dragHelper = ItemTouchHelper(FolderDragCallback())
     private val slop = ViewConfiguration.get(activity).scaledTouchSlop
     private var emptyDownX = 0f
@@ -193,6 +194,29 @@ class FolderController(
         root.animate().alpha(0f).setDuration(150).withEndAction { root.visibility = View.GONE }.start()
     }
 
+    fun pauseWiggle() {
+        wigglePaused = true
+        stopVisibleWiggles()
+    }
+
+    fun resumeWiggle() {
+        wigglePaused = false
+        if (editMode && isOpen) startVisibleWiggles()
+    }
+
+    private fun stopVisibleWiggles() {
+        for (i in 0 until grid.childCount) {
+            (grid.getChildViewHolder(grid.getChildAt(i)) as? FolderAdapter.Holder)?.let(gridAdapter::stopVisible)
+        }
+    }
+
+    private fun startVisibleWiggles() {
+        for (i in 0 until grid.childCount) {
+            val h = grid.getChildViewHolder(grid.getChildAt(i)) as? FolderAdapter.Holder ?: continue
+            gridAdapter.startVisible(h, h.bindingAdapterPosition.coerceAtLeast(0))
+        }
+    }
+
     /** Re-reads the folder after outside changes; a folder down to one app no longer exists, so it closes. */
     fun refresh() {
         val f = folder ?: return
@@ -277,6 +301,8 @@ class FolderController(
         }
 
         fun appCount() = apps.size
+
+        fun pkgAt(index: Int) = apps[index].pkg
 
         inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
             val box: View = view.findViewById(R.id.icon_box)
@@ -369,10 +395,14 @@ class FolderController(
             icons.load(info, h.icon)
             h.badge.visibility = if (editMode) View.VISIBLE else View.GONE
             Badges.bind(h.count, badges[info.pkg] ?: 0, hidden = editMode)
-            if (editMode) startWiggle(h, position) else stopWiggle(h)
+            if (editMode && !wigglePaused) startWiggle(h, position) else stopWiggle(h)
         }
 
         override fun onViewRecycled(h: Holder) = stopWiggle(h)
+
+        fun stopVisible(h: Holder) = stopWiggle(h)
+
+        fun startVisible(h: Holder, position: Int) = startWiggle(h, position)
 
         private fun startWiggle(h: Holder, position: Int) {
             if (h.wiggle != null) return
@@ -417,8 +447,13 @@ class FolderController(
             val to = target.adapterPosition
             val f = folder ?: return false
             if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION || from == to) return false
-            if (from >= f.apps.size || to >= f.apps.size) return false
-            f.apps.add(to, f.apps.removeAt(from))
+            if (from >= gridAdapter.appCount() || to >= gridAdapter.appCount()) return false
+            val fromPkg = gridAdapter.pkgAt(from)
+            val toPkg = gridAdapter.pkgAt(to)
+            val fromIndex = f.apps.indexOf(fromPkg)
+            val toIndex = f.apps.indexOf(toPkg)
+            if (fromIndex < 0 || toIndex < 0) return false
+            f.apps.add(toIndex, f.apps.removeAt(fromIndex))
             gridAdapter.move(from, to)
             return true
         }

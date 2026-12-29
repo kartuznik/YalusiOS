@@ -458,11 +458,70 @@ class MainActivity : AppCompatActivity() {
             trimOnResume = false
             scheduleRenderTrim()
         }
-        if (LockController.shouldShow(this)) LockController.show(this, charge = false)
-        else if (intent.getBooleanExtra(LockController.EXTRA_NOTE, false)) {
-            intent.removeExtra(LockController.EXTRA_NOTE)
-            setCardMode(LayoutPrefs.MODE_NOTE)
-            openNoteEditor()
+        // Пауза снимается всегда: иначе после любого ухода сетка и папка больше не качаются.
+        homeAdapter.resumeWiggle()
+        folders?.resumeWiggle()
+        if (editMode) applyDockEdit()
+        if (LockController.shouldShow(this) && getSystemService(PowerManager::class.java).isInteractive) {
+            coverHome()
+            LockController.show(this, charge = false)
+        } else {
+            revealHome()
+            if (intent.getBooleanExtra(LockController.EXTRA_NOTE, false)) {
+                intent.removeExtra(LockController.EXTRA_NOTE)
+                setCardMode(LayoutPrefs.MODE_NOTE)
+                openNoteEditor()
+            }
+        }
+    }
+
+    /** Сон гасит главный экран раньше SCREEN_OFF. Блокировка ставится сразу, без ожидания рассылки. */
+    private fun coverForSleep() {
+        if (LockController.bypassed(this) || !sleeping()) return
+        coverHome()
+        LockController.lockForSleep(this)
+    }
+
+    private fun sleeping(): Boolean {
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return true
+        val state = windowManager.defaultDisplay.state
+        return state == android.view.Display.STATE_OFF ||
+            state == android.view.Display.STATE_DOZE ||
+            state == android.view.Display.STATE_DOZE_SUSPEND
+    }
+
+    private var lockRevealTries = 0
+
+    private fun coverHome() {
+        findViewById<View>(R.id.root)?.visibility = View.INVISIBLE
+        lockRevealTries = 0
+        main.removeCallbacks(revealIfUnlocked)
+        main.postDelayed(revealIfUnlocked, 700)
+    }
+
+    private fun revealHome() {
+        main.removeCallbacks(revealIfUnlocked)
+        lockRevealTries = 0
+        findViewById<View>(R.id.root)?.visibility = View.VISIBLE
+    }
+
+    /** Если блокировка не поднялась, пустой экран не должен остаться. После разблокировки содержимое возвращается. */
+    private val revealIfUnlocked = object : Runnable {
+        override fun run() {
+            if (isDestroyed) return
+            if (LockController.shouldShow(this@MainActivity) &&
+                getSystemService(PowerManager::class.java).isInteractive
+            ) {
+                if (LockController.lockOnTop) return
+                // Блокировка есть, но её перекрыли, либо она так и не вышла наверх.
+                LockController.markCovered()
+                LockController.show(this@MainActivity, charge = false)
+                lockRevealTries++
+                if (lockRevealTries < 3) main.postDelayed(this, 700)
+                else revealHome()
+                return
+            }
+            if (!LockController.shouldShow(this@MainActivity)) revealHome()
         }
     }
 
@@ -473,25 +532,33 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        coverForSleep()
         if (isChangingConfigurations || !otherAppInFront()) return
         trimOnResume = true
         main.postDelayed(fullTrim, FULL_TRIM_DELAY_MS)
     }
 
-    /** For a stopped home: the screen is on and unlocked, so what covers it is an app and not the lock screen. */
+    /** For a stopped home: the screen is on and our lock is not the thing covering it. */
     private fun otherAppInFront() = getSystemService(PowerManager::class.java).isInteractive &&
+        !LockController.shouldShow(this) &&
         !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     override fun onPause() {
         resumed = false
         dragLayer.finish()
         dockDrag.cancel()
+        main.removeCallbacks(releaseHiddenOrigin)
+        releaseHiddenOrigin.run()
+        homeAdapter.pauseWiggle()
+        dockCells.forEach(::stopDockWiggle)
+        folders?.pauseWiggle()
         unregisterReceiver(tickReceiver)
         unregisterReceiver(batteryReceiver)
         unregisterReceiver(wifiReceiver)
         statusMonitor.stop()
         menu.dismiss(animate = false)
         closeNoteEditor()
+        coverForSleep()
         super.onPause()
     }
 
@@ -507,8 +574,11 @@ class MainActivity : AppCompatActivity() {
         closeControlCenter(animate = false)
         closeSearch(animate = false)
         closeLibrary()
-        if (LockController.shouldShow(this)) LockController.show(this, charge = false)
-        else if (intent.getBooleanExtra(LockController.EXTRA_NOTE, false)) {
+        if (LockController.shouldShow(this) && getSystemService(PowerManager::class.java).isInteractive) {
+            coverHome()
+            if (!LockController.lockOnTop) LockController.markCovered()
+            LockController.show(this, charge = false)
+        } else if (intent.getBooleanExtra(LockController.EXTRA_NOTE, false)) {
             intent.removeExtra(LockController.EXTRA_NOTE)
             setCardMode(LayoutPrefs.MODE_NOTE)
             openNoteEditor()
@@ -518,9 +588,14 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         main.removeCallbacks(reimmerse)
         main.removeCallbacks(fullTrim)
+        main.removeCallbacks(releaseHiddenOrigin)
+        main.removeCallbacks(revealIfUnlocked)
         unregisterReceiver(packageReceiver)
         app.notify.unobserve(notifyObserver)
         control?.stop()
+        nc?.release()
+        nc = null
+        ncView = null
         if (app.onBackdropChanged === backdropListener) app.onBackdropChanged = null
         super.onDestroy()
     }
@@ -561,6 +636,15 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
+        // «Домой» мог оставить главный экран сверху, пока LockActivity ещё существует.
+        if (LockController.shouldShow(this) &&
+            getSystemService(PowerManager::class.java).isInteractive &&
+            !LockController.lockOnTop
+        ) {
+            coverHome()
+            LockController.markCovered()
+            LockController.show(this, charge = false)
+        }
         main.removeCallbacks(reimmerse)
         main.postDelayed(reimmerse, REFOCUS_MS)
     }
@@ -654,6 +738,9 @@ class MainActivity : AppCompatActivity() {
         // A drag from the dock owns the rest of the gesture: its cell leaves the dock while the finger is down.
         if (dockDrag.active) {
             dockDrag.onTouch(ev)
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                main.post(releaseHiddenOrigin)
+            }
             return true
         }
         when (ev.actionMasked) {
@@ -1570,7 +1657,7 @@ class MainActivity : AppCompatActivity() {
         val dockItem = if (info.pkg in dockList) {
             GlassMenu.Item(R.string.menu_dock_remove, R.drawable.ic_menu_dock) { prefs.dock = dockList - info.pkg; bindDock() }
         } else {
-            GlassMenu.Item(R.string.menu_dock_add, R.drawable.ic_menu_dock, enabled = dockList.size < LayoutPrefs.DOCK_MAX) {
+            GlassMenu.Item(R.string.menu_dock_add, R.drawable.ic_menu_dock, enabled = visiblePinned().size < LayoutPrefs.DOCK_MAX) {
                 prefs.dock = dockList + info.pkg
                 bindDock()
             }
@@ -1612,7 +1699,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
         } catch (e: ActivityNotFoundException) {
-            toast(getString(R.string.menu_uninstall))
+            toast(getString(R.string.uninstall_failed))
         }
     }
 
@@ -1884,6 +1971,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun inflateStub(id: Int): View = findViewById<ViewStub>(id).inflate().also(::applyInsets)
 
+    /** После первого inflate заглушка исчезает: повторно окно собирается из того же layout. */
+    private fun inflateOverlay(stubId: Int, layoutId: Int): View {
+        findViewById<ViewStub>(stubId)?.let { return it.inflate().also(::applyInsets) }
+        val root = findViewById<ViewGroup>(R.id.root)
+        return layoutInflater.inflate(layoutId, root, false).also {
+            root.addView(it)
+            applyInsets(it)
+        }
+    }
+
     // ---------- Control Center ----------
 
     private fun openControlCenter() {
@@ -2065,7 +2162,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun inflateSearch(): View {
-        val root = inflateStub(R.id.search_stub)
+        val root = inflateOverlay(R.id.search_stub, R.layout.search_overlay)
         root.setOnClickListener { closeSearch() }
         root.findViewById<View>(R.id.search_panel).apply {
             background = GlassDrawable.panel(this@MainActivity, 28f)
@@ -2110,12 +2207,47 @@ class MainActivity : AppCompatActivity() {
 
     private fun closeSearch(animate: Boolean = true) {
         val v = search ?: return
-        if (v.visibility != View.VISIBLE) return
+        if (dragOrigin === v && dockDrag.busy) return
+        if (v.visibility != View.VISIBLE) {
+            releaseSearch(v)
+            return
+        }
         searchInput?.let {
             hideKeyboard(it)
             it.clearFocus()
         }
-        hideOverlay(v, -resources.getDimension(R.dimen.overlay_slide), animate)
+        hideOverlay(v, -resources.getDimension(R.dimen.overlay_slide), animate) { releaseSearch(v) }
+    }
+
+    private fun releaseSearch(v: View) {
+        if (search !== v || v.visibility == View.VISIBLE || dragOrigin === v) return
+        v.findViewById<RecyclerView>(R.id.search_results)?.adapter = null
+        (v.parent as? ViewGroup)?.removeView(v)
+        search = null
+        searchInput = null
+        searchAdapter = null
+        searchHits = emptyList()
+        scheduleRenderTrim()
+    }
+
+    /**
+     * Жест с библиотеки или поиска закончился. Если панель так и осталась скрытой, её окно снимается.
+     * Если жест вернул панель на экран, она остаётся до обычного закрытия.
+     */
+    private val releaseHiddenOrigin = object : Runnable {
+        override fun run() {
+            if (dockDrag.busy) {
+                main.postDelayed(this, 40)
+                return
+            }
+            val origin = dragOrigin ?: return
+            dragOrigin = null
+            if (origin.visibility == View.VISIBLE) return
+            when (origin) {
+                library -> releaseLibrary(origin)
+                search -> releaseSearch(origin)
+            }
+        }
     }
 
     // ---------- App Library ----------
@@ -2193,6 +2325,7 @@ class MainActivity : AppCompatActivity() {
     private fun beginExternalDrag(origin: View, info: AppInfo, icon: View, x: Float, y: Float) {
         val iv = icon as? ImageView ?: return
         if (dockDrag.active || dockDrag.busy) return
+        main.removeCallbacks(releaseHiddenOrigin)
         menu.dismiss(animate = false)
         // Edit mode comes on before the copy starts, so the dock and grid are rebuilt before the touch
         // needs their cell positions. It stays on after the drop, until «Готово».
@@ -2231,7 +2364,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun closeLibrary(animate: Boolean = true) {
         val lib = library ?: return
-        if (lib.visibility != View.VISIBLE) return
+        if (dragOrigin === lib && dockDrag.busy) return
+        if (lib.visibility != View.VISIBLE) {
+            releaseLibrary(lib)
+            return
+        }
         librarySearch?.apply {
             hideKeyboard(this)
             setText("")
@@ -2245,12 +2382,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun releaseLibrary(lib: View) {
-        if (library !== lib || lib.visibility == View.VISIBLE) return
+        if (library !== lib || lib.visibility == View.VISIBLE || dragOrigin === lib) return
         lib.findViewById<RecyclerView>(R.id.library_list)?.adapter = null
         (lib.parent as? ViewGroup)?.removeView(lib)
         library = null
         libraryAdapter = null
         librarySearch = null
+        scheduleRenderTrim()
     }
 
     private fun updateHomeRowPadding() {
@@ -2345,8 +2483,6 @@ class MainActivity : AppCompatActivity() {
         const val MENU_FROM_LIBRARY = 0
         const val MENU_FROM_HOME = 1
         const val MENU_FROM_DOCK = 2
-
-        const val EXTRA_NOTE = "open_note"
 
         @Suppress("DEPRECATION")
         const val IMMERSIVE_FLAGS = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or

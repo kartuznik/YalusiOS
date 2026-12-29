@@ -1,1 +1,1 @@
-# No reflection is used; default Android rules are enough.
+# Правила R8 проекта. Базовые правила Android подключены отдельно.

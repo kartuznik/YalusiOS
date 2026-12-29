@@ -12,15 +12,7 @@ class Tasks(context: Context) {
 
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun load(): MutableList<TaskItem> = try {
-        val arr = JSONArray(prefs.getString(KEY_ITEMS, "[]") ?: "[]")
-        MutableList(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            TaskItem(o.getLong("id"), o.getString("text"), o.getBoolean("done"))
-        }
-    } catch (e: Exception) {
-        mutableListOf()
-    }
+    fun load(): MutableList<TaskItem> = parseTaskRecords(prefs.getString(KEY_ITEMS, "[]") ?: "[]")
 
     fun save(items: List<TaskItem>) {
         val arr = JSONArray()
@@ -36,4 +28,20 @@ class Tasks(context: Context) {
         private const val FILE = "tasks"
         private const val KEY_ITEMS = "items"
     }
+}
+
+/** Разбор «Дел». Пустой массив — пустой список. Битая запись пропускается. Если не прочиталась ни одна запись или сломан весь JSON, возвращается пустой список. */
+internal fun parseTaskRecords(json: String): MutableList<TaskItem> = try {
+    val arr = JSONArray(json)
+    val out = ArrayList<TaskItem>(arr.length())
+    for (i in 0 until arr.length()) {
+        try {
+            val o = arr.getJSONObject(i)
+            out.add(TaskItem(o.getLong("id"), o.getString("text"), o.getBoolean("done")))
+        } catch (_: Exception) {
+        }
+    }
+    if (arr.length() > 0 && out.isEmpty()) mutableListOf() else out
+} catch (_: Exception) {
+    mutableListOf()
 }

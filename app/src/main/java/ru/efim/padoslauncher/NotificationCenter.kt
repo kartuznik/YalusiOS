@@ -141,11 +141,25 @@ class NotificationCenter(
         if (embedded) fitList()
     }
 
+    /** Пока экран погашен, встроенный список не слушает уведомления. Уже показанные строки остаются. */
+    fun holdEmbedded() {
+        if (embedded) hub.unobserve(observer)
+    }
+
+    fun resumeEmbedded() {
+        if (!embedded) return
+        hub.observe(observer)
+        refresh()
+        fitList()
+    }
+
     /** Drops the list, the hub subscription and the swipe helper. The lock screen calls this on destroy. */
     fun release() {
         hub.unobserve(observer)
         Looper.myQueue().removeIdleHandler(spareMaker)
         swipe.attachToRecyclerView(null)
+        root.animate().cancel()
+        list.animate().cancel()
         list.adapter = null
         adapter.rows = emptyList()
         expanded.clear()

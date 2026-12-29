@@ -208,4 +208,15 @@ class BackdropPainter(private val owner: Drawable) {
         view.addOnAttachStateChangeListener(attach)
         if (view.isAttachedToWindow) view.viewTreeObserver.addOnPreDrawListener(preDraw)
     }
+
+    /** Снимает слушатели, если стекло больше не рисуется на этом окне. */
+    fun detach() {
+        host?.let {
+            it.removeOnAttachStateChangeListener(attach)
+            it.viewTreeObserver.removeOnPreDrawListener(preDraw)
+        }
+        host = null
+        lastX = Int.MIN_VALUE
+        lastY = Int.MIN_VALUE
+    }
 }

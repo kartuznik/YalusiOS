@@ -1,7 +1,6 @@
 package ru.efim.padoslauncher
 
 import android.content.Context
-import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -79,11 +78,6 @@ class LayoutPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_BADGES, true)
         set(value) = prefs.edit().putBoolean(KEY_BADGES, value).apply()
 
-    /** Own lock screen. Turning it off restores the system swipe. */
-    var lockEnabled: Boolean
-        get() = prefs.getBoolean(KEY_LOCK, true)
-        set(value) = prefs.edit().putBoolean(KEY_LOCK, value).apply()
-
     /** Left lock button: empty, [LockController.BTN_TORCH], [LockController.BTN_NOTE] or a package. */
     var lockLeft: String
         get() = prefs.getString(KEY_LOCK_LEFT, LockController.BTN_NONE) ?: LockController.BTN_NONE
@@ -92,24 +86,6 @@ class LayoutPrefs(context: Context) {
     var lockRight: String
         get() = prefs.getString(KEY_LOCK_RIGHT, LockController.BTN_NONE) ?: LockController.BTN_NONE
         set(value) = prefs.edit().putString(KEY_LOCK_RIGHT, value).apply()
-
-    /** Disables or restores the system swipe. The previous value is kept for the way back. */
-    fun applySystemSwipe(context: Context, disable: Boolean) {
-        val cr = context.contentResolver
-        try {
-            if (disable) {
-                if (!prefs.contains(KEY_LOCK_PREV)) {
-                    val now = Settings.Secure.getInt(cr, "lockscreen.disabled", 0)
-                    prefs.edit().putInt(KEY_LOCK_PREV, now).apply()
-                }
-                Settings.Secure.putInt(cr, "lockscreen.disabled", 1)
-            } else {
-                val prev = prefs.getInt(KEY_LOCK_PREV, 0)
-                Settings.Secure.putInt(cr, "lockscreen.disabled", prev)
-            }
-        } catch (_: Exception) {
-        }
-    }
 
     /** [WallPreset.SYSTEM] or a preset id. */
     var wallpaper: String
@@ -135,20 +111,7 @@ class LayoutPrefs(context: Context) {
     private fun write(key: String, value: List<String>) =
         prefs.edit().putString(key, value.distinct().joinToString(",")).apply()
 
-    private fun parseHome(json: String): List<HomeItem>? = try {
-        val arr = JSONArray(json)
-        (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
-            if (o.getString("t") == "f") {
-                val apps = o.getJSONArray("a")
-                HomeItem.Folder(o.getLong("id"), o.getString("n"), MutableList(apps.length()) { apps.getString(it) })
-            } else {
-                HomeItem.App(o.getString("p"))
-            }
-        }
-    } catch (e: Exception) {
-        null
-    }
+    private fun parseHome(json: String): List<HomeItem>? = parseHomeRecords(json)
 
     private fun encodeHome(items: List<HomeItem>): String = JSONArray().apply {
         items.forEach { item ->
@@ -185,10 +148,8 @@ class LayoutPrefs(context: Context) {
         private const val KEY_RECENTS = "dock_recents"
         private const val KEY_BADGES = "notif_badges"
         private const val KEY_WALLPAPER = "wallpaper"
-        private const val KEY_LOCK = "lock_screen"
         private const val KEY_LOCK_LEFT = "lock_left"
         private const val KEY_LOCK_RIGHT = "lock_right"
-        private const val KEY_LOCK_PREV = "lockscreen_disabled_prev"
         private const val KEY_LAUNCHES = "launches"
         private const val KEY_GREETING_NAME = "greeting_name"
         const val LAUNCHES_MAX = 8
@@ -224,4 +185,25 @@ class LayoutPrefs(context: Context) {
             "ru.yandex.disk",
         )
     }
+}
+
+/** Разбор сетки. Пустой массив — пустой список. Битая запись пропускается. Если не прочиталась ни одна запись или сломан весь JSON, возвращается null. */
+internal fun parseHomeRecords(json: String): List<HomeItem>? = try {
+    val arr = JSONArray(json)
+    val out = ArrayList<HomeItem>(arr.length())
+    for (i in 0 until arr.length()) {
+        try {
+            val o = arr.getJSONObject(i)
+            if (o.getString("t") == "f") {
+                val apps = o.getJSONArray("a")
+                out.add(HomeItem.Folder(o.getLong("id"), o.getString("n"), MutableList(apps.length()) { apps.getString(it) }))
+            } else {
+                out.add(HomeItem.App(o.getString("p")))
+            }
+        } catch (_: Exception) {
+        }
+    }
+    if (arr.length() > 0 && out.isEmpty()) null else out
+} catch (_: Exception) {
+    null
 }

@@ -5,7 +5,6 @@ import android.view.Choreographer
 import android.view.View
 import android.view.animation.AnimationUtils
 import android.view.animation.PathInterpolator
-import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min

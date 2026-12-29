@@ -13,7 +13,6 @@
     android:paddingEnd="18dp">
 
     <TextClock
-        android:id="@+id/status_clock"
         style="@style/StatusText"
         android:format12Hour="HH:mm"
         android:format24Hour="HH:mm" />
