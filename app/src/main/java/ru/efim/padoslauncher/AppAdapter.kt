@@ -102,6 +102,7 @@ class AppAdapter(
                         }
                     }
                 }
+                MotionEvent.ACTION_CANCEL -> phase != IDLE
                 else -> {
                     view.removeCallbacks(menuStep)
                     val was = phase

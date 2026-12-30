@@ -6,7 +6,13 @@ import android.content.Intent
 import java.text.Collator
 import java.util.Locale
 
-data class AppInfo(val pkg: String, val component: ComponentName, val label: String)
+data class AppInfo(
+    val pkg: String,
+    val component: ComponentName,
+    val label: String,
+    /** [android.content.pm.ApplicationInfo.category]; −1 when the package does not declare one. */
+    val category: Int = -1,
+)
 
 class AppRepository(private val context: Context) {
 
@@ -19,7 +25,12 @@ class AppRepository(private val context: Context) {
             .filter { it.activityInfo.packageName != context.packageName }
             .map {
                 val ai = it.activityInfo
-                AppInfo(ai.packageName, ComponentName(ai.packageName, ai.name), it.loadLabel(pm).toString().trim())
+                AppInfo(
+                    ai.packageName,
+                    ComponentName(ai.packageName, ai.name),
+                    it.loadLabel(pm).toString().trim(),
+                    ai.applicationInfo.category,
+                )
             }
             .sortedWith(compareBy(collator) { it.label })
             .toList()

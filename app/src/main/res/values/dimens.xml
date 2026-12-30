@@ -9,6 +9,7 @@
     <dimen name="grid_margin">16dp</dimen>
     <dimen name="grid_top">16dp</dimen>
     <dimen name="library_margin">16dp</dimen>
+    <dimen name="library_tile_gap">4dp</dimen>
     <dimen name="search_side">16dp</dimen>
     <dimen name="dock_bottom">16dp</dimen>
     <dimen name="editor_width">420dp</dimen>

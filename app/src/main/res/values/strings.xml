@@ -49,6 +49,15 @@
     <string name="calendar_missing">Не нашлось приложения календаря</string>
     <string name="quick_search_hint">Поиск</string>
     <string name="search_nothing">Ничего не найдено</string>
+    <string name="cat_fun">Развлечения</string>
+    <string name="cat_talk">Общение</string>
+    <string name="cat_net">Интернет</string>
+    <string name="cat_work">Работа и учёба</string>
+    <string name="cat_read">Чтение</string>
+    <string name="cat_photo">Фото</string>
+    <string name="cat_tools">Инструменты</string>
+    <string name="cat_other">Другое</string>
+    <string name="library_back">Все приложения</string>
     <string name="note_done">Готово</string>
 
     <string name="menu_dock_add">Закрепить в доке</string>

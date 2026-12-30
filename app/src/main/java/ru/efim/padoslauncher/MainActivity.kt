@@ -129,7 +129,11 @@ class MainActivity : AppCompatActivity() {
     /** The library or search panel an icon was lifted from, until the drag settles (see [beginExternalDrag]). */
     private var dragOrigin: View? = null
     private var libraryAdapter: AppAdapter? = null
+    private var libraryPanel: LibraryController? = null
     private var librarySearch: EditText? = null
+    /** Folder an app is being dragged out of, until the drop settles or the gesture is cancelled. */
+    private var dragFolder: HomeItem.Folder? = null
+    private var dragFolderApp: String? = null
 
     private var search: View? = null
     private var searchInput: EditText? = null
@@ -145,6 +149,9 @@ class MainActivity : AppCompatActivity() {
     private var sheetKind: String? = null
     private var pendingSheet: String? = null
     private var pendingSheetScroll = 0
+    private var pendingLibrary = false
+    private var pendingLibraryCategory: String? = null
+    private var pendingLibraryQuery = ""
     private var weatherSheet: WeatherSheet? = null
     private var weatherView: View? = null
     private var nc: NotificationCenter? = null
@@ -347,7 +354,7 @@ class MainActivity : AppCompatActivity() {
         }
         val root = findViewById<FrameLayout>(R.id.root)
         dragLayer = DragLayer(root)
-        dockDrag = DockDragController(dock, favList, homeAdapter, dragLayer, dockHost)
+        dockDrag = DockDragController(dock, favList, homeAdapter, dragLayer, root, dockHost)
         dragHelper = ItemTouchHelper(HomeDragCallback(homeAdapter, root, dragLayer, dockDrag, ::mergeHomeItems) { dragging ->
             if (dragging) {
                 Haptics.tick(this)
@@ -387,6 +394,7 @@ class MainActivity : AppCompatActivity() {
                     folderOpen -> folders?.close()
                     controlOpen -> closeControlCenter()
                     searchOpen -> closeSearch()
+                    libraryOpen && libraryPanel?.onBack() == true -> Unit
                     editMode -> setEditMode(false)
                     else -> closeLibrary()
                 }
@@ -408,6 +416,9 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState?.getBoolean(STATE_EDIT) == true) setEditMode(true)
         pendingSheet = savedInstanceState?.getString(STATE_SHEET)
         pendingSheetScroll = savedInstanceState?.getInt(STATE_SHEET_SCROLL) ?: 0
+        pendingLibrary = savedInstanceState?.getBoolean(STATE_LIBRARY) == true
+        pendingLibraryCategory = savedInstanceState?.getString(STATE_LIBRARY_CATEGORY)
+        pendingLibraryQuery = savedInstanceState?.getString(STATE_LIBRARY_QUERY).orEmpty()
         app.appList?.let { list ->
             setApps(list)
             if (prefs.dockRecents) recentPkgs = app.recentList.take(recentCount())
@@ -424,6 +435,11 @@ class MainActivity : AppCompatActivity() {
             outState.putInt(STATE_SHEET_SCROLL, sheet?.scrollY ?: 0)
         }
         outState.putBoolean(STATE_EDIT, editMode)
+        if (libraryOpen) {
+            outState.putBoolean(STATE_LIBRARY, true)
+            outState.putString(STATE_LIBRARY_CATEGORY, libraryPanel?.openedCategory?.name)
+            outState.putString(STATE_LIBRARY_QUERY, librarySearch?.text?.toString().orEmpty())
+        }
     }
 
     override fun onResume() {
@@ -882,6 +898,14 @@ class MainActivity : AppCompatActivity() {
                     pendingSheet = null
                     openSheet(it, animate = false, scrollTo = pendingSheetScroll)
                 }
+                if (pendingLibrary) {
+                    pendingLibrary = false
+                    openLibrary(
+                        animate = false,
+                        category = pendingLibraryCategory,
+                        query = pendingLibraryQuery,
+                    )
+                }
             }
         }
     }
@@ -1041,6 +1065,70 @@ class MainActivity : AppCompatActivity() {
         commitHome(items)
     }
 
+    /** An app dragged out of an open folder. The folder itself stays until the drop succeeds. */
+    private fun beginFolderDrag(folder: HomeItem.Folder, info: AppInfo, icon: View, x: Float, y: Float) {
+        val iv = icon as? ImageView ?: return
+        if (dockDrag.active || dockDrag.busy) return
+        menu.dismiss(animate = false)
+        if (!editMode) setEditMode(true)
+        dragFolder = folder
+        dragFolderApp = info.pkg
+        folders?.hideForDrag()
+        dockDrag.startExternal(
+            DockDragController.Cell(info.pkg, false, iv, iv, null, external = true, fromFolder = folder.id),
+            x, y,
+        )
+    }
+
+    private fun cancelFolderDrag() {
+        val folder = dragFolder ?: return
+        dragFolder = null
+        dragFolderApp = null
+        folders?.restoreAfterDrag(folder, editMode)
+    }
+
+    /** Removes [pkg] from the folder it was dragged out of. A folder left with one app becomes that app. */
+    private fun leaveFolder(pkg: String, folderId: Long, pinned: Boolean) {
+        val folder = dragFolder?.takeIf { it.id == folderId } ?: homeAdapter.items.filterIsInstance<HomeItem.Folder>().find { it.id == folderId }
+        dragFolder = null
+        dragFolderApp = null
+        if (folder != null) folder.apps.remove(pkg)
+        commitHome(homeAdapter.items.toList())
+        if (pinned) commitDock(visiblePinned() - pkg) else bindDock()
+    }
+
+    /**
+     * Drop onto a folder or onto another app. The dragged app leaves its previous home cell or folder,
+     * so it still lives in one place. A full screen accepts this: the cell count does not grow.
+     */
+    private fun mergeExternal(pkg: String, index: Int, fromFolder: Long, pinned: Boolean) {
+        val items = homeAdapter.items.toMutableList()
+        val target = items.getOrNull(index) ?: return cancelFolderDrag()
+        if (fromFolder != 0L) {
+            items.filterIsInstance<HomeItem.Folder>().find { it.id == fromFolder }?.apps?.remove(pkg)
+        } else {
+            val at = items.indexOfFirst { it is HomeItem.App && it.pkg == pkg }
+            if (at >= 0) items.removeAt(at)
+            items.filterIsInstance<HomeItem.Folder>().forEach { if (pkg in it.apps && it !== target) it.apps.remove(pkg) }
+        }
+        val liveTarget = items.firstOrNull { it === target } ?: target
+        val targetIndex = items.indexOf(liveTarget)
+        if (targetIndex < 0) return cancelFolderDrag()
+        when (liveTarget) {
+            is HomeItem.App -> if (liveTarget.pkg != pkg) {
+                items[targetIndex] = HomeItem.Folder(
+                    System.currentTimeMillis(), getString(R.string.folder_default), mutableListOf(liveTarget.pkg, pkg),
+                )
+            }
+            is HomeItem.Folder -> if (pkg !in liveTarget.apps) liveTarget.apps += pkg
+        }
+        dragFolder = null
+        dragFolderApp = null
+        Haptics.longPress(this)
+        commitHome(items)
+        if (pinned) commitDock(visiblePinned() - pkg) else bindDock()
+    }
+
     /** Free home cells; a folder being emptied keeps its own cell, so only the extra apps need room. */
     private fun homeRoom() = LayoutPrefs.HOME_MAX - homeAdapter.items.size
 
@@ -1098,6 +1186,9 @@ class MainActivity : AppCompatActivity() {
                 override fun onFolderChanged(folder: HomeItem.Folder) = onFolderEdited(folder)
                 override fun onFolderEditExit() {
                     if (editMode) setEditMode(false)
+                }
+                override fun onFolderAppDragOut(folder: HomeItem.Folder, info: AppInfo, icon: View, x: Float, y: Float) {
+                    beginFolderDrag(folder, info, icon, x, y)
                 }
             },
             layer = dragLayer,
@@ -1382,6 +1473,10 @@ class MainActivity : AppCompatActivity() {
         }
         override fun rebuildDock() = bindDock()
         override fun showOrigin() = this@MainActivity.showOrigin()
+        override fun mergeDrop(pkg: String, index: Int, fromFolder: Long, pinned: Boolean) =
+            mergeExternal(pkg, index, fromFolder, pinned)
+        override fun leftFolder(pkg: String, folderId: Long, pinned: Boolean) = leaveFolder(pkg, folderId, pinned)
+        override fun folderDragCancelled() = cancelFolderDrag()
     }
 
     private fun startDockDrag(cell: DockDragController.Cell, x: Float, y: Float) {
@@ -2252,14 +2347,31 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- App Library ----------
 
-    private fun openLibrary() {
+    private fun openLibrary(
+        animate: Boolean = true,
+        category: String? = null,
+        query: String = "",
+    ) {
         if (libraryOpen) return
         menu.dismiss(animate = false)
         val lib = library ?: inflateLibrary()
-        filterLibrary("")
-        Haptics.tick(this)
-        showOverlay(lib, resources.getDimension(R.dimen.library_slide))
-        content.animate().alpha(0f).setDuration(170).withEndAction { content.visibility = View.INVISIBLE }.start()
+        if (animate) {
+            filterLibrary("")
+            Haptics.tick(this)
+            showOverlay(lib, resources.getDimension(R.dimen.library_slide))
+            content.animate().alpha(0f).setDuration(170).withEndAction { content.visibility = View.INVISIBLE }.start()
+        } else {
+            val opened = category?.let { name -> AppCategory.entries.firstOrNull { it.name == name } }
+            librarySearch?.setText(query)
+            libraryPanel?.restore(opened, query)
+            lib.animate().cancel()
+            lib.visibility = View.VISIBLE
+            lib.alpha = 1f
+            lib.translationY = 0f
+            content.animate().cancel()
+            content.alpha = 0f
+            content.visibility = View.INVISIBLE
+        }
     }
 
     private fun inflateLibrary(): View {
@@ -2279,16 +2391,13 @@ class MainActivity : AppCompatActivity() {
         }
         lib.findViewById<View>(R.id.library_settings).setOnClickListener { openSettings() }
 
-        val adapter = AppAdapter(
-            app.icons, ::launch,
-            onLongClick = { info, anchor -> showMenu(info, anchor) },
-            onDragOut = { info, icon, x, y -> beginExternalDrag(lib, info, icon, x, y) },
+        val panel = LibraryController(
+            lib, app.icons, ::visibleApps, { apps }, { app.layoutPrefs.launches },
+            ::launch,
+            { info, anchor -> showMenu(info, anchor) },
+            { info, icon, x, y -> beginExternalDrag(lib, info, icon, x, y) },
         )
-        lib.findViewById<RecyclerView>(R.id.library_list).apply {
-            layoutManager = GridLayoutManager(this@MainActivity, resources.getInteger(R.integer.library_span))
-            this.adapter = adapter
-            itemAnimator = null
-        }
+        libraryPanel = panel
 
         val input = lib.findViewById<EditText>(R.id.library_search)
         Accent.input(input)
@@ -2303,19 +2412,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         library = lib
-        libraryAdapter = adapter
         librarySearch = input
         return lib
     }
 
     private fun filterLibrary(query: String) {
+        libraryPanel?.filter(query)
         val q = query.trim().lowercase(ru)
         filtered = if (q.isEmpty()) visibleApps() else apps.filter { it.label.lowercase(ru).contains(q) || it.pkg.contains(q) }
-        libraryAdapter?.submit(filtered)
-        val list = library?.findViewById<RecyclerView>(R.id.library_list) ?: return
-        list.post {
-            list.isVerticalFadingEdgeEnabled = list.canScrollVertically(1) || list.canScrollVertically(-1)
-        }
     }
 
     /**
@@ -2383,10 +2487,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun releaseLibrary(lib: View) {
         if (library !== lib || lib.visibility == View.VISIBLE || dragOrigin === lib) return
+        libraryPanel?.release()
         lib.findViewById<RecyclerView>(R.id.library_list)?.adapter = null
         (lib.parent as? ViewGroup)?.removeView(lib)
         library = null
         libraryAdapter = null
+        libraryPanel = null
         librarySearch = null
         scheduleRenderTrim()
     }
@@ -2475,6 +2581,9 @@ class MainActivity : AppCompatActivity() {
         const val STATE_SHEET = "sheet"
         const val STATE_SHEET_SCROLL = "sheet_scroll"
         const val STATE_EDIT = "edit_mode"
+        const val STATE_LIBRARY = "library"
+        const val STATE_LIBRARY_CATEGORY = "library_category"
+        const val STATE_LIBRARY_QUERY = "library_query"
         const val RENDER_TRIM_DELAY_MS = 1500L
         const val FULL_TRIM_DELAY_MS = 30_000L
         const val RECENTS_LANDSCAPE = 2

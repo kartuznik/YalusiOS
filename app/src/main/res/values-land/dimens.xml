@@ -7,6 +7,7 @@
     <dimen name="clock_text">120sp</dimen>
     <dimen name="grid_margin">110dp</dimen>
     <dimen name="library_margin">36dp</dimen>
+    <dimen name="library_tile_gap">10dp</dimen>
     <dimen name="search_side">280dp</dimen>
     <dimen name="dock_bottom">10dp</dimen>
 

@@ -264,6 +264,7 @@ class HomeAdapter(
                     }
                     else -> press.handle(e)
                 }
+                MotionEvent.ACTION_CANCEL -> dragging || press.phase != TwoPhasePress.IDLE
                 else -> {
                     view.removeCallbacks(editHold)
                     press.handle(e) || dragging

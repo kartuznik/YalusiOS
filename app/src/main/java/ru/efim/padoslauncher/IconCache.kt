@@ -73,6 +73,13 @@ class IconCache(
         fetch(app, key) { if (target.tag == key) target.setImageBitmap(it) }
     }
 
+    /** Renders [app] into the cache ahead of the first bind, without creating a view. */
+    fun warm(app: AppInfo) {
+        val key = app.component.flattenToShortString()
+        if (cache.get(key) != null) return
+        fetch(app, key) { }
+    }
+
     /**
      * After a style or tint change: every icon view under [root] (tagged by [load]) is rendered again and
      * crossfades from the old picture, so nothing blinks empty. [resolve] maps a cache key back to its app.

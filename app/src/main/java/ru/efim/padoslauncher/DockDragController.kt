@@ -33,6 +33,7 @@ class DockDragController(
     private val grid: RecyclerView,
     private val homeAdapter: HomeAdapter,
     private val layer: DragLayer,
+    private val overlay: android.widget.FrameLayout,
     private val host: Host,
 ) : HomeDragCallback.DockZone {
 
@@ -40,7 +41,16 @@ class DockDragController(
      * An app cell of the dock as built by the activity; [pinned] is false for «Недавние».
      * [external] marks an icon lifted from «Все приложения» (see [startExternal]): it has no dock cell to remove.
      */
-    class Cell(val pkg: String, val pinned: Boolean, val box: View, val icon: ImageView, val minus: View?, val external: Boolean = false) {
+    class Cell(
+        val pkg: String,
+        val pinned: Boolean,
+        val box: View,
+        val icon: ImageView,
+        val minus: View?,
+        val external: Boolean = false,
+        /** Folder this app is being dragged out of, or 0. */
+        val fromFolder: Long = 0L,
+    ) {
         var wiggle: ObjectAnimator? = null
     }
 
@@ -57,6 +67,15 @@ class DockDragController(
 
         /** A drag from «Все приложения» ended outside every zone: the library (or search) comes back. */
         fun showOrigin()
+
+        /** Drops [pkg] onto the home cell at [index]: into a folder, or onto an app to make one. */
+        fun mergeDrop(pkg: String, index: Int, fromFolder: Long, pinned: Boolean)
+
+        /** The app left its folder and landed on the grid or in the dock. */
+        fun leftFolder(pkg: String, folderId: Long, pinned: Boolean)
+
+        /** Folder drag cancelled: the folder comes back and nothing is saved. */
+        fun folderDragCancelled()
     }
 
     private val res = dock.resources
@@ -92,6 +111,11 @@ class DockDragController(
     private var overDock = false
     private var landing = false
     private var pendingGap = -1
+    private var mergeIndex = -1
+    private var mergeReady = false
+    private var mergePending = -1
+    private var halo: View? = null
+    private val mergeStep = Runnable { armMerge() }
     private val gapStep = Runnable {
         homeAdapter.showGap(pendingGap)
         pendingGap = -1
@@ -132,9 +156,9 @@ class DockDragController(
 
     override fun canDrop() = zonePkg != null && slot != null
 
-    override fun drop(item: HomeItem.App) {
+    override         fun drop(item: HomeItem.App) {
         zonePkg = null
-        land(pinnedWith(item.pkg, slotIndex))
+        land(pinnedWith(item.pkg, slotIndex), null)
     }
 
     // ---------- drags that start in the dock ----------
@@ -205,7 +229,9 @@ class DockDragController(
         handler.removeCallbacks(gapStep)
         pendingGap = -1
         homeAdapter.clearGap()
+        clearMerge()
         val wasActive = active
+        val folderDrag = src?.fromFolder ?: 0L
         active = false
         landing = false
         val cell = src
@@ -214,6 +240,7 @@ class DockDragController(
         forget()
         cell?.box?.alpha = 1f
         if (wasActive) host.rebuildDock()
+        if (folderDrag != 0L) host.folderDragCancelled()
     }
 
     /** The source cell leaves the dock and its place becomes the slot, so nothing moves under the finger. */
@@ -252,8 +279,95 @@ class DockDragController(
                 glow(false)
                 closeSlot(animate = true)
             }
-            hoverGrid(cell, c.x, c.y)
+            if (!hoverMerge(cell, c.x, c.y)) hoverGrid(cell, c.x, c.y)
         }
+    }
+
+    /** Centre of a home app or folder, same zone and dwell as a drag that started on the home grid. */
+    private fun hoverMerge(cell: Cell, x: Float, y: Float): Boolean {
+        val index = mergeIndexAt(cell, x, y) ?: run {
+            clearMerge()
+            return false
+        }
+        clearGap()
+        if (index == mergeIndex && (mergeReady || mergePending == index)) return true
+        clearMerge()
+        mergeIndex = index
+        mergePending = index
+        showHalo(index)
+        handler.postDelayed(mergeStep, MERGE_DWELL_MS)
+        return true
+    }
+
+    private fun armMerge() {
+        mergePending = -1
+        if (mergeIndex < 0) return
+        mergeReady = true
+        val holder = grid.findViewHolderForAdapterPosition(mergeIndex) as? HomeAdapter.Holder ?: return
+        val scale = if (holder.item is HomeItem.Folder) 1.12f else 0.84f
+        holder.iconBox.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
+        Haptics.tick(grid.context)
+    }
+
+    private fun mergeIndexAt(cell: Cell, x: Float, y: Float): Int? {
+        if (!inGrid(x, y)) return null
+        grid.getLocationInWindow(loc)
+        val lx = x - loc[0]
+        val ly = y - loc[1]
+        val child = grid.findChildViewUnder(lx, ly) ?: return null
+        val holder = grid.getChildViewHolder(child) as? HomeAdapter.Holder ?: return null
+        val item = holder.item ?: return null
+        if (item is HomeItem.App && item.pkg == cell.pkg) return null
+        if (item is HomeItem.Folder && cell.fromFolder == item.id) return null
+        val box = holder.iconBox
+        val bx = child.left + box.left + box.width / 2f
+        val by = child.top + box.top + box.height / 2f
+        val zone = CENTER_ZONE
+        if (kotlin.math.abs(lx - bx) >= box.width * zone || kotlin.math.abs(ly - by) >= box.height * zone) return null
+        val pos = holder.bindingAdapterPosition
+        return if (pos == RecyclerView.NO_POSITION) null else pos
+    }
+
+    private fun clearMerge() {
+        handler.removeCallbacks(mergeStep)
+        mergePending = -1
+        if (mergeIndex >= 0) {
+            (grid.findViewHolderForAdapterPosition(mergeIndex) as? HomeAdapter.Holder)
+                ?.iconBox?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
+        }
+        mergeIndex = -1
+        mergeReady = false
+        hideHalo()
+    }
+
+    private fun showHalo(index: Int) {
+        hideHalo()
+        val holder = grid.findViewHolderForAdapterPosition(index) as? HomeAdapter.Holder ?: return
+        val box = holder.iconBox
+        if (box.width == 0) return
+        val gridLoc = IntArray(2)
+        val overLoc = IntArray(2)
+        grid.getLocationInWindow(gridLoc)
+        overlay.getLocationInWindow(overLoc)
+        val v = View(overlay.context).apply {
+            background = SquircleGlassDrawable()
+            elevation = 20 * resources.displayMetrics.density
+            pivotX = box.width / 2f
+            pivotY = box.height / 2f
+            translationX = (gridLoc[0] - overLoc[0] + holder.itemView.left + box.left).toFloat()
+            translationY = (gridLoc[1] - overLoc[1] + holder.itemView.top + box.top).toFloat()
+            alpha = 0f
+        }
+        overlay.addView(v, android.widget.FrameLayout.LayoutParams(box.width, box.height))
+        halo = v
+        v.animate().alpha(1f).scaleX(1.26f).scaleY(1.26f).setDuration(MERGE_DWELL_MS).start()
+    }
+
+    private fun hideHalo() {
+        val v = halo ?: return
+        halo = null
+        v.animate().cancel()
+        v.animate().alpha(0f).setDuration(120).withEndAction { overlay.removeView(v) }.start()
     }
 
     private fun release() {
@@ -264,18 +378,35 @@ class DockDragController(
         active = false
         val c = layer.centerInWindow()
         // A quick drop opens the gap at once: the dwell only paces cells that move while the icon hovers.
-        if (!(overDock && slot != null) && homeAdapter.gapAt < 0 && inGrid(c.x, c.y) &&
-            !host.homeHas(cell.pkg) && !host.homeFull()
+        val movingOut = cell.fromFolder != 0L
+        if (!(overDock && slot != null) && !mergeReady && homeAdapter.gapAt < 0 && inGrid(c.x, c.y) &&
+            (movingOut || !host.homeHas(cell.pkg)) && !host.homeFull()
         ) {
             gapIndexAt(c.x, c.y)?.let(homeAdapter::showGap)
         }
         when {
-            overDock && slot != null -> land(pinnedWith(cell.pkg, slotIndex))
+            overDock && slot != null -> land(pinnedWith(cell.pkg, slotIndex), cell)
+            mergeReady && mergeIndex >= 0 -> dropMerge(cell)
             homeAdapter.gapAt >= 0 -> dropOnGrid(cell)
             cell.pinned && inGrid(c.x, c.y) && host.homeHas(cell.pkg) -> unpinOnto(cell)
             // Only over the grid: anywhere else the library comes back, even for an app already on the home screen.
-            cell.external && host.homeHas(cell.pkg) && inGrid(c.x, c.y) -> flyToHome(cell)
+            cell.external && cell.fromFolder == 0L && host.homeHas(cell.pkg) && inGrid(c.x, c.y) -> flyToHome(cell)
             else -> flyBack(cell)
+        }
+    }
+
+    private fun dropMerge(cell: Cell) {
+        val index = mergeIndex
+        landing = true
+        glow(false)
+        closeSlot(animate = true)
+        clearMerge()
+        layer.flyTo({ gridTarget(index) }) {
+            landing = false
+            src = null
+            forget()
+            host.mergeDrop(cell.pkg, index, cell.fromFolder, cell.pinned)
+            layer.drop()
         }
     }
 
@@ -293,14 +424,17 @@ class DockDragController(
     }
 
     /** The copy flies into the open slot; then the new order is saved and the dock rebuilt under it. */
-    private fun land(next: List<String>) {
+    private fun land(next: List<String>, cell: Cell? = src) {
         landing = true
         glow(false)
+        val fromFolder = cell?.fromFolder ?: 0L
+        val pkg = cell?.pkg
         layer.flyTo({ slotTarget() }) {
             landing = false
             src = null
             forget()
             host.commitDock(next)
+            if (fromFolder != 0L && pkg != null) host.leftFolder(pkg, fromFolder, pinned = false)
             layer.drop()
         }
     }
@@ -318,7 +452,8 @@ class DockDragController(
                 homeAdapter.fillGap(HomeItem.App(cell.pkg))
                 host.saveHome()
                 forget()
-                if (cell.pinned) host.commitDock(host.visiblePinned() - cell.pkg) else host.rebuildDock()
+                if (cell.fromFolder != 0L) host.leftFolder(cell.pkg, cell.fromFolder, cell.pinned)
+                else if (cell.pinned) host.commitDock(host.visiblePinned() - cell.pkg) else host.rebuildDock()
                 layer.drop()
             }
         }
@@ -373,6 +508,7 @@ class DockDragController(
             closeSlot(animate = true)
             // Released outside the zones: an external icon flies back into the library, which comes back first.
             if (cell.external) host.showOrigin()
+            if (cell.fromFolder != 0L) host.folderDragCancelled()
             layer.flyTo({ layer.rectOf(cell.box) }) {
                 landing = false
                 src = null
@@ -387,7 +523,7 @@ class DockDragController(
     // ---------- grid gap ----------
 
     private fun hoverGrid(cell: Cell, x: Float, y: Float) {
-        if (host.homeHas(cell.pkg) || host.homeFull()) return
+        if ((cell.fromFolder == 0L && host.homeHas(cell.pkg)) || host.homeFull()) return
         val target = gapIndexAt(x, y)
         if (target == null) {
             clearGap()
@@ -602,6 +738,8 @@ class DockDragController(
         const val SLOT_MS = 160L
         const val GLOW_MS = 140L
         const val GAP_DWELL_MS = 250L
+        const val CENTER_ZONE = 0.36f
+        const val MERGE_DWELL_MS = 280L
         const val DOCK_RADIUS_DP = 30f
         const val GLOW_FILL = 0x14FFFFFF
         const val GLOW_STROKE = 0x59FFFFFF

@@ -51,6 +51,9 @@ class FolderController(
 
         /** A tap on the folder's empty space (or outside it) in edit mode: edit mode ends, the folder stays. */
         fun onFolderEditExit()
+
+        /** The finger left the folder panel while holding an app: the same touch carries it onto home or the dock. */
+        fun onFolderAppDragOut(folder: HomeItem.Folder, info: AppInfo, icon: View, x: Float, y: Float)
     }
 
     private val title: EditText = root.findViewById(R.id.folder_title)
@@ -162,6 +165,7 @@ class FolderController(
     }
 
     fun open(f: HomeItem.Folder, edit: Boolean) {
+        handedOff = false
         folder = f
         editMode = edit
         title.setText(f.title)
@@ -175,6 +179,19 @@ class FolderController(
         column.scaleY = 0.88f
         root.animate().alpha(1f).setDuration(200).setInterpolator(decelerate).start()
         column.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(decelerate).start()
+    }
+
+    /** Hides the open folder without saving a removal: the app is still in the folder until the drop lands. */
+    fun hideForDrag() {
+        root.animate().cancel()
+        root.visibility = View.GONE
+        root.alpha = 1f
+        hideKeyboard()
+    }
+
+    fun restoreAfterDrag(f: HomeItem.Folder, edit: Boolean) {
+        if (f.apps.size < 2) return
+        open(f, edit)
     }
 
     fun close(animate: Boolean = true) {
@@ -215,6 +232,25 @@ class FolderController(
             val h = grid.getChildViewHolder(grid.getChildAt(i)) as? FolderAdapter.Holder ?: continue
             gridAdapter.startVisible(h, h.bindingAdapterPosition.coerceAtLeast(0))
         }
+    }
+
+    private val panelLoc = IntArray(2)
+    private var handedOff = false
+
+    private fun outsidePanel(e: MotionEvent): Boolean {
+        panel.getLocationInWindow(panelLoc)
+        return e.rawX < panelLoc[0] || e.rawX >= panelLoc[0] + panel.width ||
+            e.rawY < panelLoc[1] || e.rawY >= panelLoc[1] + panel.height
+    }
+
+    /** True once the finger is outside the folder panel and the activity has taken the drag. */
+    private fun maybeDragOut(h: FolderAdapter.Holder, e: MotionEvent): Boolean {
+        if (handedOff || !outsidePanel(e)) return handedOff
+        val f = folder ?: return false
+        val info = h.app ?: return false
+        handedOff = true
+        callbacks.onFolderAppDragOut(f, info, h.icon, e.rawX, e.rawY)
+        return true
     }
 
     /** Re-reads the folder after outside changes; a folder down to one app no longer exists, so it closes. */
@@ -366,8 +402,15 @@ class FolderController(
                             false
                         }
                         MotionEvent.ACTION_MOVE -> when {
-                            dragging -> true
+                            dragging -> {
+                                maybeDragOut(h, e)
+                                true
+                            }
                             hypot(e.rawX - downX, e.rawY - downY) <= slop -> press.handle(e)
+                            outsidePanel(e) && (editMode || press.phase != TwoPhasePress.IDLE) -> {
+                                dragging = maybeDragOut(h, e)
+                                true
+                            }
                             editMode -> {
                                 view.removeCallbacks(pickup)
                                 dragging = true
@@ -376,6 +419,7 @@ class FolderController(
                             }
                             else -> press.handle(e)
                         }
+                        MotionEvent.ACTION_CANCEL -> dragging || press.phase != TwoPhasePress.IDLE
                         else -> {
                             view.removeCallbacks(pickup)
                             press.handle(e) || dragging
@@ -475,6 +519,21 @@ class FolderController(
             super.onChildDraw(c, rv, vh, dX, dY, actionState, isCurrentlyActive)
             if (actionState != ItemTouchHelper.ACTION_STATE_DRAG || !layer.active) return
             val h = vh as? FolderAdapter.Holder ?: return
+            if (!handedOff) {
+                rv.getLocationInWindow(loc)
+                val fx = loc[0] + h.itemView.left + dX + h.itemView.width / 2f
+                val fy = loc[1] + h.itemView.top + dY + h.itemView.height / 2f
+                panel.getLocationInWindow(panelLoc)
+                val outside = fx < panelLoc[0] || fx >= panelLoc[0] + panel.width ||
+                    fy < panelLoc[1] || fy >= panelLoc[1] + panel.height
+                val f = folder
+                val info = h.app
+                if (outside && f != null && info != null) {
+                    handedOff = true
+                    callbacks.onFolderAppDragOut(f, info, h.icon, fx, fy)
+                }
+            }
+            if (handedOff) return
             rv.getLocationInWindow(loc)
             val p = layer.toOverlay(
                 loc[0] + h.itemView.left + dX + h.box.left,
@@ -486,6 +545,10 @@ class FolderController(
         override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
             super.clearView(rv, vh)
             vh.itemView.alpha = 1f
+            if (handedOff) {
+                handedOff = false
+                return
+            }
             if (vh is FolderAdapter.Holder && layer.active) {
                 val box = vh.box
                 layer.flyTo({ layer.rectOf(box) }) { layer.drop() }
