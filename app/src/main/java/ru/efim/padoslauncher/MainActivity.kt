@@ -424,6 +424,20 @@ class MainActivity : AppCompatActivity() {
             if (prefs.dockRecents) recentPkgs = app.recentList.take(recentCount())
             bindHome()
         }
+        if (pendingLibrary) {
+            if (app.appList != null) {
+                pendingLibrary = false
+                openLibrary(
+                    animate = false,
+                    category = pendingLibraryCategory,
+                    query = pendingLibraryQuery,
+                )
+            } else {
+                content.animate().cancel()
+                content.alpha = 0f
+                content.visibility = View.INVISIBLE
+            }
+        }
         reloadApps()
         applyBadges()
     }

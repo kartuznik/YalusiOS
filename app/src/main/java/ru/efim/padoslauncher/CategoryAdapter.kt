@@ -2,7 +2,6 @@ package ru.efim.padoslauncher
 
 import android.annotation.SuppressLint
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -41,12 +40,28 @@ class CategoryAdapter(
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val square: FrameLayout = view.findViewById(R.id.category_square)
         val title: TextView = view.findViewById(R.id.category_title)
+        val large = Array(4) {
+            ImageView(view.context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        }
+        val mini = FrameLayout(view.context)
+        val miniIcons = Array(4) {
+            ImageView(view.context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        }
+        val menuSteps = arrayOfNulls<Runnable>(4)
+        var iconLayout: View.OnLayoutChangeListener? = null
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_library_category, parent, false)
         if (slop == 0) slop = ViewConfiguration.get(parent.context).scaledTouchSlop
-        return Holder(view)
+        val holder = Holder(view)
+        for (icon in holder.large) holder.square.addView(icon)
+        for (icon in holder.miniIcons) holder.mini.addView(icon)
+        holder.square.addView(holder.mini)
+        return holder
     }
 
     override fun getItemCount() = items.size
@@ -60,9 +75,17 @@ class CategoryAdapter(
             square.maxSide = maxSide
             square.requestLayout()
         }
-        holder.square.removeAllViews()
+        clearIconWait(holder)
         if (squareReady(holder)) placeIcons(holder, tile)
-        else holder.itemView.post { placeIcons(holder, tile) }
+        else {
+            hideSlots(holder)
+            waitForSquare(holder, tile)
+        }
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        clearIconWait(holder)
+        hideSlots(holder)
     }
 
     /** Icons wait until the square is measured and already shrunk to [maxSide]. */
@@ -72,14 +95,41 @@ class CategoryAdapter(
         return maxSide == Int.MAX_VALUE || side <= maxSide
     }
 
+    /** Places icons after the square is laid out and before this tile is drawn. */
+    private fun waitForSquare(holder: Holder, tile: Tile) {
+        if (holder.iconLayout != null) return
+        val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (!squareReady(holder)) return@OnLayoutChangeListener
+            clearIconWait(holder)
+            placeIcons(holder, tile)
+        }
+        holder.iconLayout = listener
+        holder.square.addOnLayoutChangeListener(listener)
+    }
+
+    private fun clearIconWait(holder: Holder) {
+        holder.iconLayout?.let(holder.square::removeOnLayoutChangeListener)
+        holder.iconLayout = null
+    }
+
+    private fun hideSlots(holder: Holder) {
+        holder.large.forEach { slot ->
+            slot.visibility = View.GONE
+            slot.setOnClickListener(null)
+            slot.setOnTouchListener(null)
+        }
+        holder.mini.visibility = View.GONE
+        holder.mini.setOnClickListener(null)
+    }
+
     private fun placeIcons(holder: Holder, tile: Tile) {
         val pos = holder.bindingAdapterPosition
         if (pos == RecyclerView.NO_POSITION || pos >= items.size || items[pos].category != tile.category) return
         if (!squareReady(holder)) {
-            holder.square.post { placeIcons(holder, tile) }
+            waitForSquare(holder, tile)
             return
         }
-        holder.square.removeAllViews()
+        clearIconWait(holder)
         val inner = minOf(
             holder.square.width - holder.square.paddingLeft - holder.square.paddingRight,
             holder.square.height - holder.square.paddingTop - holder.square.paddingBottom,
@@ -92,48 +142,65 @@ class CategoryAdapter(
         for (i in 0 until 4) {
             val left = (i % 2) * (icon + gap)
             val top = (i / 2) * (icon + gap)
+            val slot = holder.large[i]
+            holder.menuSteps[i]?.let { slot.removeCallbacks(it) }
+            holder.menuSteps[i] = null
             if (i < large.size) {
                 val app = large[i]
-                val view = ImageView(holder.square.context).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = app.label
+                slot.visibility = View.VISIBLE
+                slot.contentDescription = app.label
+                icons.load(app, slot)
+                slot.layoutParams = FrameLayout.LayoutParams(icon, icon).apply {
+                    leftMargin = left
+                    topMargin = top
                 }
-                icons.load(app, view)
-                holder.square.addView(view, FrameLayout.LayoutParams(icon, icon).apply {
-                    leftMargin = left
-                    topMargin = top
-                })
-                bindLaunch(view, view, app)
-            } else if (split && i == 3) {
-                val mini = miniBlock(holder.square, ordered.drop(3).take(4), icon)
-                mini.setOnClickListener { onOpen(tile.category) }
-                holder.square.addView(mini, FrameLayout.LayoutParams(icon, icon).apply {
-                    leftMargin = left
-                    topMargin = top
-                })
+                holder.menuSteps[i] = bindLaunch(slot, slot, app)
+            } else {
+                slot.visibility = View.GONE
+                slot.setImageDrawable(null)
+                slot.contentDescription = null
+                slot.setOnClickListener(null)
+                slot.setOnTouchListener(null)
+            }
+        }
+        if (split) {
+            holder.mini.visibility = View.VISIBLE
+            holder.mini.setOnClickListener { onOpen(tile.category) }
+            holder.mini.layoutParams = FrameLayout.LayoutParams(icon, icon).apply {
+                leftMargin = (3 % 2) * (icon + gap)
+                topMargin = (3 / 2) * (icon + gap)
+            }
+            bindMini(holder, ordered.drop(3).take(4), icon)
+        } else {
+            holder.mini.visibility = View.GONE
+            holder.mini.setOnClickListener(null)
+            holder.miniIcons.forEach {
+                it.visibility = View.GONE
+                it.setImageDrawable(null)
             }
         }
     }
 
-    private fun miniBlock(parent: View, apps: List<AppInfo>, side: Int): FrameLayout {
-        val box = FrameLayout(parent.context)
+    private fun bindMini(holder: Holder, apps: List<AppInfo>, side: Int) {
         val gap = 4
         val mini = ((side - gap) / 2).coerceAtLeast(1)
-        for (i in 0 until apps.size.coerceAtMost(4)) {
-            val icon = ImageView(parent.context).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        for (i in 0 until 4) {
+            val slot = holder.miniIcons[i]
+            if (i < apps.size) {
+                slot.visibility = View.VISIBLE
+                icons.load(apps[i], slot)
+                slot.layoutParams = FrameLayout.LayoutParams(mini, mini).apply {
+                    leftMargin = (i % 2) * (mini + gap)
+                    topMargin = (i / 2) * (mini + gap)
+                }
+            } else {
+                slot.visibility = View.GONE
+                slot.setImageDrawable(null)
             }
-            icons.load(apps[i], icon)
-            box.addView(icon, FrameLayout.LayoutParams(mini, mini).apply {
-                leftMargin = (i % 2) * (mini + gap)
-                topMargin = (i / 2) * (mini + gap)
-            })
         }
-        return box
     }
 
-    private fun bindLaunch(cell: View, icon: ImageView, app: AppInfo) {
+    private fun bindLaunch(cell: View, icon: ImageView, app: AppInfo): Runnable {
         var downX = 0f
         var downY = 0f
         var phase = 0
@@ -184,5 +251,6 @@ class CategoryAdapter(
                 }
             }
         }
+        return menuStep
     }
 }

@@ -1,7 +1,9 @@
 package ru.efim.padoslauncher
 
+import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -32,6 +34,9 @@ class LibraryController(
 
     private var opened: AppCategory? = null
     private var query = ""
+    private var pendingTiles: List<CategoryAdapter.Tile>? = null
+    private var fitPreDraw: ViewTreeObserver.OnPreDrawListener? = null
+    private var sizeWatch: View.OnLayoutChangeListener? = null
 
     val inCategory: Boolean get() = opened != null && query.isEmpty()
     val openedCategory: AppCategory? get() = opened
@@ -62,6 +67,8 @@ class LibraryController(
     }
 
     fun release() {
+        stopTileFit()
+        pendingTiles = null
         list.adapter = null
     }
 
@@ -82,7 +89,8 @@ class LibraryController(
         empty.visibility = View.GONE
         list.visibility = View.VISIBLE
         val span = if (land()) 4 else 2
-        list.layoutManager = tileLayout(span)
+        list.layoutManager = GridLayoutManager(root.context, span)
+        list.setItemViewCacheSize(TILE_CACHE)
         val gap = root.resources.getDimensionPixelSize(R.dimen.library_tile_gap)
         list.setPadding(gap, list.paddingTop, gap, list.paddingBottom)
         val groups = AppCategories.grouped(visibleApps())
@@ -91,20 +99,8 @@ class LibraryController(
             CategoryAdapter.Tile(cat, AppCategories.previewOrder(apps, order))
         }
         warmTiles(tiles)
-        tilesAdapter.submit(tiles)
-        list.adapter = tilesAdapter
-        fitTiles()
-    }
-
-    /** One extra row below the fold, so the first scroll only moves tiles that are already built. */
-    private fun tileLayout(span: Int) = object : GridLayoutManager(root.context, span) {
-        override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
-            val rows = if (land()) 2 else 3
-            val row = if (list.height > 0) (list.height / rows).coerceAtLeast(1)
-            else (280 * root.resources.displayMetrics.density).toInt()
-            extraLayoutSpace[0] = 0
-            extraLayoutSpace[1] = row
-        }
+        pendingTiles = tiles
+        fitAndBindTiles()
     }
 
     private fun warmTiles(tiles: List<CategoryAdapter.Tile>) {
@@ -115,28 +111,113 @@ class LibraryController(
     }
 
     /** Landscape keeps two rows; portrait shrinks tiles so three rows fit. Side never exceeds the column. */
-    private fun fitTiles() {
-        list.post {
-            if (list.adapter !== tilesAdapter) return@post
-            if (list.height <= 0 || list.width <= 0) {
-                fitTiles()
-                return@post
-            }
-            val density = root.resources.displayMetrics.density
-            val label = (40 * density).toInt()
-            val rows = if (land()) 2 else 3
-            val span = if (land()) 4 else 2
-            val itemPad = (8 * density).toInt()
-            val column = ((list.width - list.paddingLeft - list.paddingRight) / span - itemPad).coerceAtLeast(1)
-            val side = minOf(((list.height / rows) - label).coerceAtLeast(1), column)
-            if (tilesAdapter.maxSide != side) {
-                tilesAdapter.maxSide = side
-                tilesAdapter.notifyDataSetChanged()
+    private fun tileSide(): Int? {
+        if (list.width <= 0 || list.height <= 0) return null
+        val density = root.resources.displayMetrics.density
+        val label = (40 * density).toInt()
+        val rows = if (land()) 2 else 3
+        val span = if (land()) 4 else 2
+        val itemPad = (8 * density).toInt()
+        val column = ((list.width - list.paddingLeft - list.paddingRight) / span - itemPad).coerceAtLeast(1)
+        return minOf(((list.height / rows) - label).coerceAtLeast(1), column)
+    }
+
+    private fun fitAndBindTiles() {
+        val tiles = pendingTiles ?: return
+        val side = tileSide()
+        if (side != null && tilesLaidOut(side)) {
+            applyTiles(tiles, side)
+            stopFitWait()
+            watchTileSize()
+            return
+        }
+        if (side != null) applyTiles(tiles, side)
+        waitForTileFit()
+    }
+
+    private fun applyTiles(tiles: List<CategoryAdapter.Tile>, side: Int) {
+        tilesAdapter.maxSide = side
+        tilesAdapter.submit(tiles)
+        if (list.adapter !== tilesAdapter) list.adapter = tilesAdapter
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    private fun refitBoundTiles(side: Int) {
+        if (tilesAdapter.maxSide == side) return
+        tilesAdapter.maxSide = side
+        tilesAdapter.notifyDataSetChanged()
+    }
+
+    private fun waitForTileFit() {
+        if (fitPreDraw != null) return
+        val listener = object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val tiles = pendingTiles
+                if (tiles == null || list.adapter === appsAdapter) {
+                    stopFitWait()
+                    return true
+                }
+                val side = tileSide() ?: return false
+                if (list.adapter !== tilesAdapter || tilesAdapter.maxSide != side) {
+                    if (list.adapter === tilesAdapter) refitBoundTiles(side)
+                    else applyTiles(tiles, side)
+                    list.requestLayout()
+                    return false
+                }
+                if (!tilesLaidOut(side)) {
+                    list.requestLayout()
+                    return false
+                }
+                stopFitWait()
+                watchTileSize()
+                return true
             }
         }
+        fitPreDraw = listener
+        list.viewTreeObserver.addOnPreDrawListener(listener)
+    }
+
+    /** True when visible squares already match the fitted side, so the first shown frame is final. */
+    private fun tilesLaidOut(side: Int): Boolean {
+        if (list.adapter !== tilesAdapter) return false
+        if (tilesAdapter.itemCount == 0) return true
+        if (list.childCount == 0) return false
+        for (i in 0 until list.childCount) {
+            val square = list.getChildAt(i).findViewById<SquareFrame>(R.id.category_square) ?: return false
+            val measured = minOf(square.width, square.height)
+            if (measured <= 0 || measured > side) return false
+        }
+        return true
+    }
+
+    private fun watchTileSize() {
+        if (sizeWatch != null) return
+        val listener = View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (list.adapter !== tilesAdapter || pendingTiles == null) return@OnLayoutChangeListener
+            if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) return@OnLayoutChangeListener
+            val side = tileSide() ?: return@OnLayoutChangeListener
+            if (tilesAdapter.maxSide != side || !tilesLaidOut(side)) waitForTileFit()
+        }
+        sizeWatch = listener
+        list.addOnLayoutChangeListener(listener)
+    }
+
+    private fun stopFitWait() {
+        val listener = fitPreDraw ?: return
+        val observer = list.viewTreeObserver
+        if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+        fitPreDraw = null
+    }
+
+    private fun stopTileFit() {
+        stopFitWait()
+        sizeWatch?.let(list::removeOnLayoutChangeListener)
+        sizeWatch = null
     }
 
     private fun showCategory(category: AppCategory) {
+        stopTileFit()
+        pendingTiles = null
         opened = category
         bar.visibility = View.VISIBLE
         empty.visibility = View.GONE
@@ -146,6 +227,8 @@ class LibraryController(
     }
 
     private fun showSearch() {
+        stopTileFit()
+        pendingTiles = null
         bar.visibility = View.GONE
         val hits = allApps().filter {
             it.label.lowercase(ru).contains(query) || it.pkg.contains(query)
@@ -153,6 +236,7 @@ class LibraryController(
         if (hits.isEmpty()) {
             list.visibility = View.GONE
             empty.visibility = View.VISIBLE
+            list.setItemViewCacheSize(APP_CACHE)
             list.adapter = appsAdapter
             appsAdapter.submit(emptyList())
         } else {
@@ -164,6 +248,7 @@ class LibraryController(
 
     private fun bindApps(apps: List<AppInfo>) {
         list.layoutManager = GridLayoutManager(root.context, root.resources.getInteger(R.integer.library_span))
+        list.setItemViewCacheSize(APP_CACHE)
         list.setPadding(
             (12 * root.resources.displayMetrics.density).toInt(),
             list.paddingTop,
@@ -176,4 +261,9 @@ class LibraryController(
 
     private fun land() =
         root.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    companion object {
+        private const val TILE_CACHE = 12
+        private const val APP_CACHE = 2
+    }
 }
