@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Ночные часы»: charger toggle, clock face and night colour. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#73000000"
+    android:clickable="true"
+    android:focusable="true">
+
+    <FrameLayout
+        android:id="@+id/sheet_panel"
+        style="@style/SheetPanel"
+        android:layout_width="@dimen/sheet_width"
+        android:layout_gravity="top|center_horizontal">
+
+        <ScrollView
+            android:id="@+id/sheet_scroll"
+            style="@style/SheetScroll">
+
+            <LinearLayout style="@style/SheetBody">
+
+                <LinearLayout style="@style/SheetHeader">
+
+                    <TextView
+                        style="@style/SheetTitle"
+                        android:text="@string/standby_title" />
+
+                    <TextView
+                        android:id="@+id/sheet_done"
+                        style="@style/SheetDone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/SetGroup"
+                    android:orientation="vertical">
+
+                    <LinearLayout style="@style/SetRow">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/standby_on_charge" />
+
+                        <ru.efim.padoslauncher.IosSwitch
+                            android:id="@+id/standby_charge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/standby_on_charge" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/SheetSection"
+                    android:text="@string/settings_clock" />
+
+                <LinearLayout
+                    android:id="@+id/standby_tiles"
+                    style="@style/SetGroup"
+                    android:orientation="horizontal"
+                    android:padding="10dp" />
+
+                <TextView
+                    style="@style/SheetSection"
+                    android:text="@string/standby_color" />
+
+                <LinearLayout
+                    android:id="@+id/standby_colors"
+                    style="@style/SetGroup"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="6dp"
+                    android:paddingBottom="12dp" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</FrameLayout>

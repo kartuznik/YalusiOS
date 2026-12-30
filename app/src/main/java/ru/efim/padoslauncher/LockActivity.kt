@@ -20,6 +20,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextClock
 import android.widget.TextView
@@ -29,6 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** Full-screen lock. Swipe up follows the finger and returns to the previous task. */
 class LockActivity : AppCompatActivity() {
@@ -44,6 +47,8 @@ class LockActivity : AppCompatActivity() {
     private lateinit var chargeBattery: ChargeBatteryView
     private lateinit var lockLeft: ImageView
     private lateinit var lockRight: ImageView
+    private lateinit var standbyHost: FrameLayout
+    private var standbyView: StandByView? = null
     private var center: NotificationCenter? = null
     private var playing: NowPlaying? = null
     private var statusMonitor: StatusMonitor? = null
@@ -63,6 +68,14 @@ class LockActivity : AppCompatActivity() {
     private var holdFire: Runnable? = null
     private var holdButton: View? = null
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
+    private val doubleTapTimeout by lazy { ViewConfiguration.getDoubleTapTimeout().toLong() }
+    private val doubleTapStill by lazy { 24f * resources.displayMetrics.density }
+    private val doubleTapNear by lazy { 48f * resources.displayMetrics.density }
+    private var lastLockTapAt = 0L
+    private var lastLockTapX = 0f
+    private var lastLockTapY = 0f
+    private var lockTapDownX = 0f
+    private var lockTapDownY = 0f
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = bindBattery(intent)
@@ -95,6 +108,8 @@ class LockActivity : AppCompatActivity() {
         chargeBattery = findViewById(R.id.lock_charge_battery)
         lockLeft = findViewById(R.id.lock_left)
         lockRight = findViewById(R.id.lock_right)
+        standbyHost = findViewById(R.id.lock_standby)
+        standbyView = StandByView(this, standbyHost)
 
         val clock = findViewById<TextClock>(R.id.lock_clock)
         ClockStyle.apply(clock, app.layoutPrefs.clockStyle)
@@ -122,7 +137,9 @@ class LockActivity : AppCompatActivity() {
         ).also { it.embedded = true }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = Unit
+            override fun handleOnBackPressed() {
+                if (standbyView?.showing == true) StandByController.leaveFromTouch()
+            }
         })
 
         if (savedInstanceState == null) takeCharge(intent)
@@ -130,6 +147,7 @@ class LockActivity : AppCompatActivity() {
         LockController.markLock(true)
         LockController.onScreenOn = { enterLive() }
         LockController.onDismiss = { if (!isFinishing) finish() }
+        StandByController.attach(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -139,6 +157,7 @@ class LockActivity : AppCompatActivity() {
         setupWindow()
         takeCharge(intent)
         if (chargePending && screenOn()) showCharge()
+        StandByController.attach(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -172,6 +191,7 @@ class LockActivity : AppCompatActivity() {
         }
         LockController.markLockFront(true)
         if (screenOn()) enterLive() else leaveLive()
+        if (standbyView?.showing == true) applyStandByWindow()
     }
 
     override fun onPause() {
@@ -182,6 +202,10 @@ class LockActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        StandByController.onChargeOverlay(false)
+        standbyView?.release()
+        standbyView = null
+        StandByController.detach(this, keep = isChangingConfigurations)
         LockController.markLock(false)
         if (LockController.onScreenOn != null) LockController.onScreenOn = null
         if (LockController.onDismiss != null) LockController.onDismiss = null
@@ -256,9 +280,15 @@ class LockActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (standbyView?.showing == true) return standbyView?.onTouch(ev) == true
         if (passingCancel) return super.dispatchTouchEvent(ev)
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) LockController.onTouch()
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            LockController.onTouch()
+            lockTapDownX = ev.rawX
+            lockTapDownY = ev.rawY
+        }
         if (dragging) {
+            lastLockTapAt = 0L
             onShiftTouch(ev)
             return true
         }
@@ -267,11 +297,64 @@ class LockActivity : AppCompatActivity() {
             ev.actionMasked == MotionEvent.ACTION_UP ||
             ev.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
-            if (onShiftTouch(ev)) return true
+            if (onShiftTouch(ev)) {
+                lastLockTapAt = 0L
+                return true
+            }
         } else if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             onShiftTouch(ev)
         }
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE &&
+            hypot(ev.rawX - lockTapDownX, ev.rawY - lockTapDownY) > doubleTapStill
+        ) {
+            lastLockTapAt = 0L
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_UP) considerLockDoubleTap(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_CANCEL ||
+            ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN
+        ) {
+            lastLockTapAt = 0L
+        }
         return handled
+    }
+
+    /** Second still tap on empty lock space turns the screen off. Swipe, list, player and buttons do not. */
+    private fun considerLockDoubleTap(ev: MotionEvent) {
+        val eligible = app.layoutPrefs.doubleTapLock && !dragging && !listGesture &&
+            hypot(ev.rawX - lockTapDownX, ev.rawY - lockTapDownY) <= doubleTapStill &&
+            isEmptyLockSpot(lockTapDownX, lockTapDownY) && isEmptyLockSpot(ev.rawX, ev.rawY)
+        if (!eligible) {
+            lastLockTapAt = 0L
+            return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        val near = hypot(ev.rawX - lastLockTapX, ev.rawY - lastLockTapY) <= doubleTapNear
+        if (lastLockTapAt != 0L && now - lastLockTapAt <= doubleTapTimeout && near) {
+            lastLockTapAt = 0L
+            if (app.layoutPrefs.standbyCharge) StandByController.openFromGesture(this)
+            else if (LockController.adminActive(this)) LockController.lockScreen(this)
+            else LockController.requestAdmin(this)
+            return
+        }
+        lastLockTapAt = now
+        lastLockTapX = ev.rawX
+        lastLockTapY = ev.rawY
+    }
+
+    private fun isEmptyLockSpot(x: Float, y: Float): Boolean {
+        val blockers = listOfNotNull(
+            findViewById<View>(R.id.nc_list),
+            player,
+            lockLeft,
+            lockRight,
+        )
+        return blockers.none { hitsLock(it, x, y) }
+    }
+
+    private fun hitsLock(v: View, x: Float, y: Float): Boolean {
+        if (!v.isShown) return false
+        val loc = IntArray(2).also(v::getLocationOnScreen)
+        return x >= loc[0] && x < loc[0] + v.width && y >= loc[1] && y < loc[1] + v.height
     }
 
     private fun onShiftTouch(e: MotionEvent): Boolean {
@@ -610,6 +693,7 @@ class LockActivity : AppCompatActivity() {
         if (!chargePending && chargeShowing) return
         chargePending = false
         chargeShowing = true
+        StandByController.onChargeOverlay(true)
         bindCharge()
         main.removeCallbacks(endCharge)
         clockBlock.animate().cancel()
@@ -630,8 +714,52 @@ class LockActivity : AppCompatActivity() {
             chargeHost.scaleX = 1f
             chargeHost.scaleY = 1f
             chargeShowing = false
+            StandByController.onChargeOverlay(false)
         }.start()
         clockBlock.animate().alpha(1f).setDuration(280).start()
+    }
+
+    fun showStandByLayer() {
+        if (isFinishing) return
+        shift.visibility = View.INVISIBLE
+        standbyView?.show()
+        applyStandByWindow()
+        StandByController.markShowing(true)
+    }
+
+    fun hideStandByLayer(animate: Boolean) {
+        val layer = standbyView
+        if (layer == null || !layer.showing) {
+            restoreLockWindow()
+            shift.visibility = View.VISIBLE
+            StandByController.markShowing(false)
+            return
+        }
+        layer.hide(animate) {
+            if (!isDestroyed) {
+                restoreLockWindow()
+                shift.visibility = View.VISIBLE
+            }
+            StandByController.markShowing(false)
+        }
+    }
+
+    fun refreshStandByLook() {
+        standbyView?.refreshLook()
+    }
+
+    private fun applyStandByWindow() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val lp = window.attributes
+        lp.screenBrightness = 0.10f
+        window.attributes = lp
+    }
+
+    private fun restoreLockWindow() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val lp = window.attributes
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = lp
     }
 
     @Suppress("DEPRECATION")
@@ -639,6 +767,7 @@ class LockActivity : AppCompatActivity() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         applyImmersive()
+        if (standbyView?.showing == true) applyStandByWindow()
         window.decorView.setOnSystemUiVisibilityChangeListener { visibility ->
             val hidden = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN
             if (visibility and hidden != hidden) {

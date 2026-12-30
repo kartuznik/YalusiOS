@@ -21,11 +21,13 @@ class SettingsController(
     private val recents: IosSwitch = root.findViewById(R.id.settings_recents)
     private val badges: IosSwitch = root.findViewById(R.id.settings_badges)
     private val badgesSub: TextView = root.findViewById(R.id.settings_badges_sub)
+    private val doubleTap: IosSwitch = root.findViewById(R.id.settings_double_tap)
     private val notify = (activity.application as PadOSApp).notify
 
     init {
         labels.onChange = host::onLabelsChanged
         recents.onChange = host::onRecentsChanged
+        doubleTap.onChange = { on -> prefs.doubleTapLock = on }
         badges.onChange = { on ->
             host.onBadgesChanged(on)
             bindBadgesSub()
@@ -44,6 +46,7 @@ class SettingsController(
         root.findViewById<View>(R.id.settings_look).setOnClickListener { host.openSheet(APPEARANCE) }
         root.findViewById<View>(R.id.settings_clock).setOnClickListener { host.openSheet(CLOCK) }
         root.findViewById<View>(R.id.settings_hidden).setOnClickListener { host.openSheet(HIDDEN) }
+        root.findViewById<View>(R.id.settings_standby).setOnClickListener { host.openSheet(STANDBY) }
         root.findViewById<View>(R.id.settings_lock_left).setOnClickListener { host.openSheet(LOCK_LEFT) }
         root.findViewById<View>(R.id.settings_lock_right).setOnClickListener { host.openSheet(LOCK_RIGHT) }
         root.findViewById<View>(R.id.settings_reset).setOnClickListener { confirmReset() }
@@ -55,7 +58,9 @@ class SettingsController(
         labels.setChecked(prefs.showLabels, animate = false)
         recents.setChecked(prefs.dockRecents, animate = false)
         badges.setChecked(prefs.notifBadges, animate = false)
+        doubleTap.setChecked(prefs.doubleTapLock, animate = false)
         bindBadgesSub()
+        root.findViewById<TextView>(R.id.settings_standby_sub).text = standbyLabel()
         val style = activity.getString(ClockStyle.name(prefs.clockStyle))
         val name = prefs.greetingName
         root.findViewById<TextView>(R.id.settings_clock_sub).text =
@@ -63,6 +68,13 @@ class SettingsController(
         root.findViewById<TextView>(R.id.settings_hidden_count).text = prefs.hidden.size.toString()
         root.findViewById<TextView>(R.id.settings_lock_left_sub).text = lockLabel(prefs.lockLeft)
         root.findViewById<TextView>(R.id.settings_lock_right_sub).text = lockLabel(prefs.lockRight)
+    }
+
+    private fun standbyLabel(): String {
+        if (!prefs.standbyCharge) return activity.getString(R.string.standby_off)
+        val color = activity.getString(StandByLook.SHORT[prefs.standbyColor])
+        val style = activity.getString(ClockStyle.name(prefs.standbyStyle))
+        return activity.getString(R.string.standby_state, color, style)
     }
 
     private fun lockLabel(choice: String): String = when (choice) {
@@ -94,5 +106,6 @@ class SettingsController(
         const val HIDDEN = GlassSheet.HIDDEN
         const val LOCK_LEFT = GlassSheet.LOCK_LEFT
         const val LOCK_RIGHT = GlassSheet.LOCK_RIGHT
+        const val STANDBY = GlassSheet.STANDBY
     }
 }

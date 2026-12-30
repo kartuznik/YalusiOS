@@ -205,6 +205,13 @@ class MainActivity : AppCompatActivity() {
     private var emptyPressFired = false
     private var downX = 0f
     private var downY = 0f
+    private val doubleTapTimeout by lazy { ViewConfiguration.getDoubleTapTimeout().toLong() }
+    /** Finger jitter still counts as a tap; a swipe is recognised separately from 30 dp. */
+    private val doubleTapStill by lazy { 24f * resources.displayMetrics.density }
+    private val doubleTapNear by lazy { 48f * resources.displayMetrics.density }
+    private var lastEmptyTapAt = 0L
+    private var lastEmptyTapX = 0f
+    private var lastEmptyTapY = 0f
 
     private val tickReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -795,6 +802,11 @@ class MainActivity : AppCompatActivity() {
             main.removeCallbacks(emptyLongPress)
             editExitTap = false
         }
+        if (ev.actionMasked == MotionEvent.ACTION_MOVE &&
+            hypot(ev.x - downX, ev.y - downY) > doubleTapStill
+        ) {
+            lastEmptyTapAt = 0L
+        }
         if (editMode) trackEditExitTap(ev)
         if (emptyPressFired) return true
         when (ev.actionMasked) {
@@ -824,8 +836,39 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (swipeFired) return true
+        if (swipeFired) {
+            lastEmptyTapAt = 0L
+            return true
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_UP) considerDoubleTap(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_CANCEL || ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            lastEmptyTapAt = 0L
+        }
         return super.dispatchTouchEvent(ev)
+    }
+
+    /** Second still tap on the same empty spot turns the screen off. The first tap does nothing. */
+    private fun considerDoubleTap(ev: MotionEvent) {
+        val eligible = app.layoutPrefs.doubleTapLock && swipeTracking && !swipeFired &&
+            !emptyPressFired && !longPressInGesture && !anyOverlayOpen && !editMode && !menu.isOpen &&
+            hypot(ev.x - downX, ev.y - downY) <= doubleTapStill &&
+            isEmptyHomeSpot(downX, downY) && isEmptyHomeSpot(ev.x, ev.y)
+        if (!eligible) {
+            lastEmptyTapAt = 0L
+            return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        val near = hypot(ev.x - lastEmptyTapX, ev.y - lastEmptyTapY) <= doubleTapNear
+        if (lastEmptyTapAt != 0L && now - lastEmptyTapAt <= doubleTapTimeout && near) {
+            lastEmptyTapAt = 0L
+            if (app.layoutPrefs.standbyCharge) StandByController.openFromGesture(this)
+            else if (LockController.adminActive(this)) LockController.lockScreen(this)
+            else LockController.requestAdmin(this)
+            return
+        }
+        lastEmptyTapAt = now
+        lastEmptyTapX = ev.x
+        lastEmptyTapY = ev.y
     }
 
     /** In edit mode a still tap anywhere but a grid cell, the dock or «Готово» leaves it, as on iPad. */
@@ -1270,6 +1313,7 @@ class MainActivity : AppCompatActivity() {
             GlassSheet.CLOCK -> R.layout.clock_sheet
             GlassSheet.HIDDEN -> R.layout.hidden_sheet
             GlassSheet.LOCK_LEFT, GlassSheet.LOCK_RIGHT -> R.layout.lock_pick_sheet
+            GlassSheet.STANDBY -> R.layout.standby_sheet
             else -> R.layout.settings_overlay
         }
         val view = layoutInflater.inflate(layout, root, false)
@@ -1292,6 +1336,7 @@ class MainActivity : AppCompatActivity() {
             GlassSheet.HIDDEN -> HiddenSheet(this, view, prefs, app.icons, { apps }, sheetHost, onClosed)
             GlassSheet.LOCK_LEFT -> LockPickSheet(this, view, prefs, app.icons, true, { apps }, onClosed)
             GlassSheet.LOCK_RIGHT -> LockPickSheet(this, view, prefs, app.icons, false, { apps }, onClosed)
+            GlassSheet.STANDBY -> StandBySheet(this, view, prefs, onClosed)
             else -> SettingsController(this, view, prefs, sheetHost, onClosed)
         }
         sheet = s

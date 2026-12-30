@@ -97,6 +97,22 @@
     <string name="settings_reset_ok">Сбросить</string>
     <string name="settings_cancel">Отмена</string>
     <string name="settings_version">YalusiOS %1$s</string>
+    <string name="settings_double_tap">Выключение двойным касанием</string>
+    <string name="standby_title">Ночные часы</string>
+    <string name="standby_on_charge">Включить</string>
+    <string name="standby_color">Цвет</string>
+    <string name="standby_off">Выкл</string>
+    <string name="standby_state">%1$s · %2$s</string>
+    <string name="standby_white">Мягкий белый</string>
+    <string name="standby_amber">Тёплый янтарный</string>
+    <string name="standby_red">Ночной красный</string>
+    <string name="standby_cool">Холодный светлый</string>
+    <string name="standby_accent">Акцент</string>
+    <string name="standby_white_short">Белый</string>
+    <string name="standby_amber_short">Янтарный</string>
+    <string name="standby_red_short">Красный</string>
+    <string name="standby_cool_short">Холодный</string>
+
     <string name="lock_section">Экран блокировки</string>
     <string name="lock_left">Левая кнопка</string>
     <string name="lock_right">Правая кнопка</string>

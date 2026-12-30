@@ -6,6 +6,7 @@
     <!-- Leaves room for the notification pill centred under the status bar -->
     <dimen name="clock_top">40dp</dimen>
     <dimen name="clock_text">96sp</dimen>
+    <dimen name="standby_clock">112sp</dimen>
     <dimen name="grid_margin">16dp</dimen>
     <dimen name="grid_top">16dp</dimen>
     <dimen name="library_margin">16dp</dimen>

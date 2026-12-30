@@ -15,7 +15,7 @@ object ClockStyle {
     }
 
     /** Rounded and serif digits are wider than Inter Light; they get a little less size for the same width. */
-    private fun scale(style: Int) = when (style) {
+    fun scale(style: Int) = when (style) {
         LayoutPrefs.CLOCK_ROUND -> 0.9f
         LayoutPrefs.CLOCK_CLASSIC -> 0.86f
         else -> 1f

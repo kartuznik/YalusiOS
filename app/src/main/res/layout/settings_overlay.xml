@@ -100,6 +100,21 @@
 
                     <View style="@style/SetDivider" />
 
+                    <LinearLayout style="@style/SetRow.Compact">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/settings_double_tap" />
+
+                        <ru.efim.padoslauncher.IosSwitch
+                            android:id="@+id/settings_double_tap"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/settings_double_tap" />
+                    </LinearLayout>
+
+                    <View style="@style/SetDivider" />
+
                     <LinearLayout
                         android:id="@+id/settings_edit"
                         style="@style/SetRow.Compact">
@@ -162,6 +177,23 @@
                 <LinearLayout
                     style="@style/SetGroup"
                     android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/settings_standby"
+                        style="@style/SetRow.Compact">
+
+                        <TextView
+                            style="@style/SetRowText"
+                            android:text="@string/standby_title" />
+
+                        <TextView
+                            android:id="@+id/settings_standby_sub"
+                            style="@style/SheetRowSub" />
+
+                        <ImageView style="@style/SheetChevron" />
+                    </LinearLayout>
+
+                    <View style="@style/SetDivider" />
 
                     <LinearLayout
                         android:id="@+id/settings_lock_left"

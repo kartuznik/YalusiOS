@@ -140,9 +140,20 @@ object LockController {
     }
 
     fun onTouch() {
+        StandByController.onLockTouch()
         if (!chargeSleep) return
         touched = true
         cancelSleep()
+    }
+
+    /** Turns the screen off when device admin is active. Used by the home double tap. */
+    fun lockScreen(context: Context) = lockNow(context)
+
+    /** Ставит нашу блокировку, не гася экран. Нужно, чтобы двойное касание сразу открыло ночные часы. */
+    fun lockStayAwake(context: Context) {
+        if (bypassed(context)) return
+        locked = true
+        show(context, charge = false)
     }
 
     fun markLock(alive: Boolean) {
@@ -160,6 +171,7 @@ object LockController {
             lockCovered = false
             launching = false
         }
+        StandByController.onLockFront(front)
     }
 
     fun markCovered() {
@@ -234,7 +246,8 @@ object LockController {
         if (!interactive || locked) {
             wake(ctx)
             show(ctx, charge = true)
-            if (!interactive || recentOn) armSleep()
+            // Ночные часы сами держат экран после паузы, поэтому короткое автогашение зарядки им не мешает.
+            if ((!interactive || recentOn) && !standbyArmed(ctx)) armSleep()
         }
     }
 
@@ -279,6 +292,9 @@ object LockController {
         } catch (_: Exception) {
         }
     }
+
+    private fun standbyArmed(ctx: Context) =
+        (ctx.applicationContext as PadOSApp).layoutPrefs.standbyCharge
 
     private fun admin(context: Context) = ComponentName(context, LockAdminReceiver::class.java)
 

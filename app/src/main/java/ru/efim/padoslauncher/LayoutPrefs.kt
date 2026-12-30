@@ -87,6 +87,26 @@ class LayoutPrefs(context: Context) {
         get() = prefs.getString(KEY_LOCK_RIGHT, LockController.BTN_NONE) ?: LockController.BTN_NONE
         set(value) = prefs.edit().putString(KEY_LOCK_RIGHT, value).apply()
 
+    /** Night clocks on the charger. Off until chosen, so the usual lock and sleep stay as they are. */
+    var standbyCharge: Boolean
+        get() = prefs.getBoolean(KEY_STANDBY, false)
+        set(value) = prefs.edit().putBoolean(KEY_STANDBY, value).apply()
+
+    /** Night clock face. Until chosen, the home clock style is used. */
+    var standbyStyle: Int
+        get() = if (prefs.contains(KEY_STANDBY_STYLE)) prefs.getInt(KEY_STANDBY_STYLE, clockStyle) else clockStyle
+        set(value) = prefs.edit().putInt(KEY_STANDBY_STYLE, value.coerceIn(CLOCK_THIN, CLOCK_CLASSIC)).apply()
+
+    /** Index into [StandByLook.COLORS]. */
+    var standbyColor: Int
+        get() = prefs.getInt(KEY_STANDBY_COLOR, StandByLook.WHITE).coerceIn(0, StandByLook.COLORS.lastIndex)
+        set(value) = prefs.edit().putInt(KEY_STANDBY_COLOR, value.coerceIn(0, StandByLook.COLORS.lastIndex)).apply()
+
+    /** Double tap on empty home space turns the screen off. Off by default. */
+    var doubleTapLock: Boolean
+        get() = prefs.getBoolean(KEY_DOUBLE_TAP, false)
+        set(value) = prefs.edit().putBoolean(KEY_DOUBLE_TAP, value).apply()
+
     /** [WallPreset.SYSTEM] or a preset id. */
     var wallpaper: String
         get() = prefs.getString(KEY_WALLPAPER, WallPreset.SYSTEM) ?: WallPreset.SYSTEM
@@ -150,6 +170,10 @@ class LayoutPrefs(context: Context) {
         private const val KEY_WALLPAPER = "wallpaper"
         private const val KEY_LOCK_LEFT = "lock_left"
         private const val KEY_LOCK_RIGHT = "lock_right"
+        private const val KEY_STANDBY = "standby_charge"
+        private const val KEY_STANDBY_STYLE = "standby_style"
+        private const val KEY_STANDBY_COLOR = "standby_color"
+        private const val KEY_DOUBLE_TAP = "double_tap_lock"
         private const val KEY_LAUNCHES = "launches"
         private const val KEY_GREETING_NAME = "greeting_name"
         const val LAUNCHES_MAX = 8
